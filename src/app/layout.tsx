@@ -63,8 +63,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full antialiased overflow-x-hidden" suppressHydrationWarning>
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
       <head>
+        <meta name="color-scheme" content="light" />
         <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
         <script
           dangerouslySetInnerHTML={{
@@ -74,7 +75,7 @@ export default function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className={`${inter.variable} ${instrument.variable} ${jetbrains.variable} min-h-full flex flex-col bg-background text-foreground antialiased overflow-x-hidden`}
+        className={`${inter.variable} ${instrument.variable} ${jetbrains.variable} min-h-full flex flex-col bg-background text-foreground antialiased`}
       >
         {children}
       </body>

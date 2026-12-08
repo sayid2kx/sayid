@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
 
 type ThemeId = "garden" | "cupertino" | "paper" | "studio" | "flux";
 
@@ -15,52 +16,92 @@ const palette: Record<
   }
 > = {
   garden: {
-    accent: "#52b788",
-    steel: "#95d5b2",
-    grid: "rgba(82,183,136,0.08)",
-    headStroke: "#52b788",
-    shoulder: "rgba(31,59,47,0.45)",
+    accent: "#2d6a4f",
+    steel: "#40916c",
+    grid: "rgba(45,106,79,0.10)",
+    headStroke: "#2d6a4f",
+    shoulder: "rgba(31,59,47,0.52)",
   },
   cupertino: {
-    accent: "#0071e3",
-    steel: "#6e6e73",
-    grid: "rgba(0,113,227,0.06)",
-    headStroke: "#0071e3",
-    shoulder: "rgba(29,29,31,0.35)",
+    accent: "#0066cc",
+    steel: "#424245",
+    grid: "rgba(0,102,204,0.08)",
+    headStroke: "#0066cc",
+    shoulder: "rgba(29,29,31,0.44)",
   },
   paper: {
-    accent: "#c75a3a",
-    steel: "#8a7a65",
-    grid: "rgba(199,90,58,0.07)",
-    headStroke: "#c75a3a",
-    shoulder: "rgba(26,26,26,0.40)",
+    accent: "#b2492a",
+    steel: "#595146",
+    grid: "rgba(178,73,42,0.08)",
+    headStroke: "#b2492a",
+    shoulder: "rgba(26,26,26,0.46)",
   },
   studio: {
     accent: "#000000",
-    steel: "#6e6e73",
-    grid: "rgba(0,0,0,0.05)",
+    steel: "#52525b",
+    grid: "rgba(0,0,0,0.07)",
     headStroke: "#000000",
-    shoulder: "rgba(0,0,0,0.35)",
+    shoulder: "rgba(0,0,0,0.42)",
   },
   flux: {
-    accent: "#7c3aed",
-    steel: "#06b6d4",
-    grid: "rgba(124,58,237,0.07)",
-    headStroke: "#7c3aed",
-    shoulder: "rgba(124,58,237,0.35)",
+    accent: "#6d28d9",
+    steel: "#0e7490",
+    grid: "rgba(109,40,217,0.09)",
+    headStroke: "#6d28d9",
+    shoulder: "rgba(91,33,182,0.42)",
   },
 };
 
+const SOURCE_DETAILS: Record<
+  "book" | "code" | "tools" | "idea",
+  { title: string; subtitle: string }
+> = {
+  book: { title: "Study", subtitle: "CS Foundations" },
+  code: { title: "Code", subtitle: "Full-Stack Web" },
+  tools: { title: "Tools", subtitle: "Machinery & Hardware" },
+  idea: { title: "Ideas", subtitle: "Business Operations" },
+};
+
 export function LearningSimulation({ theme }: { theme: string }) {
-  const t = (["garden", "flux", "cupertino", "paper", "studio"].includes(theme) ? theme : "garden") as ThemeId;
+  const t = (
+    ["garden", "flux", "cupertino", "paper", "studio"].includes(theme)
+      ? theme
+      : "garden"
+  ) as ThemeId;
   const cfg = palette[t];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const cfgRef = useRef(cfg);
 
+  const [paused, setPaused] = useState(false);
+  const [hoveredKind, setHoveredKind] = useState<
+    "book" | "code" | "tools" | "idea" | null
+  >(null);
+  const pausedRef = useRef(false);
+  const hoveredKindRef = useRef<"book" | "code" | "tools" | "idea" | null>(null);
+  const triggerPulseRef = useRef<((kind?: "book" | "code" | "tools" | "idea") => void) | null>(null);
+
   useEffect(() => {
     cfgRef.current = cfg;
   }, [cfg]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches) {
+      setPaused(true);
+      pausedRef.current = true;
+    }
+    const onChange = (e: MediaQueryListEvent) => {
+      setPaused(e.matches);
+      pausedRef.current = e.matches;
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -74,10 +115,11 @@ export function LearningSimulation({ theme }: { theme: string }) {
     let H = 0;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let raf = 0;
+    let running = false;
     let clock = 0;
     let last = performance.now();
     let visible = true;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let contentSkipped = false;
 
     type Source = {
       x: number;
@@ -87,6 +129,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
       target: { x: number; y: number };
       mid: { x: number; y: number };
       rot: number;
+      plateR: number;
       particles: { t: number; speed: number; offset: number }[];
       label: string;
     };
@@ -117,10 +160,18 @@ export function LearningSimulation({ theme }: { theme: string }) {
       if (r < 16) return;
       head = { cx, cy, r };
 
-      const insetX = isTiny ? 0.20 : isNarrow ? 0.18 : 0.16;
+      const insetX = isTiny ? 0.2 : isNarrow ? 0.18 : 0.16;
       const insetTop = isNarrow ? 0.24 : 0.22;
       const insetBottom = isNarrow ? 0.76 : 0.74;
-      const raw: { x: number; y: number; kind: Source["kind"]; label: string; color: string }[] = [
+      const plateR = Math.min(W, H) * (isNarrow ? 0.05 : 0.044);
+
+      const raw: {
+        x: number;
+        y: number;
+        kind: Source["kind"];
+        label: string;
+        color: string;
+      }[] = [
         { x: insetX, y: insetTop, kind: "book", label: "Study", color: cfgRef.current.accent },
         { x: 1 - insetX, y: insetTop - 0.02, kind: "code", label: "Code", color: cfgRef.current.steel },
         { x: insetX, y: insetBottom, kind: "tools", label: "Tools", color: cfgRef.current.steel },
@@ -142,8 +193,8 @@ export function LearningSimulation({ theme }: { theme: string }) {
           x: (sx + target.x) / 2 + perp.x * bow,
           y: (sy + target.y) / 2 + perp.y * bow,
         };
-        const count = reduceMotion ? 1 : i % 2 === 0 ? 3 : 2;
-        const baseSpeed = reduceMotion ? 0.09 : 0.18 + i * 0.02;
+        const count = i % 2 === 0 ? 3 : 2;
+        const baseSpeed = 0.18 + i * 0.02;
         return {
           x: sx,
           y: sy,
@@ -152,6 +203,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
           target,
           mid,
           rot: 0,
+          plateR,
           label: s.label,
           particles: Array.from({ length: count }, (_, k) => ({
             t: (k / count + i * 0.17) % 1,
@@ -162,7 +214,12 @@ export function LearningSimulation({ theme }: { theme: string }) {
       });
     }
 
-    function quadPoint(p0: { x: number; y: number }, c: { x: number; y: number }, p1: { x: number; y: number }, tVal: number) {
+    function quadPoint(
+      p0: { x: number; y: number },
+      c: { x: number; y: number },
+      p1: { x: number; y: number },
+      tVal: number
+    ) {
       const it = 1 - tVal;
       return {
         x: it * it * p0.x + 2 * it * tVal * c.x + tVal * tVal * p1.x,
@@ -170,7 +227,12 @@ export function LearningSimulation({ theme }: { theme: string }) {
       };
     }
 
-    function quadTangent(p0: { x: number; y: number }, c: { x: number; y: number }, p1: { x: number; y: number }, tVal: number) {
+    function quadTangent(
+      p0: { x: number; y: number },
+      c: { x: number; y: number },
+      p1: { x: number; y: number },
+      tVal: number
+    ) {
       return {
         x: 2 * (1 - tVal) * (c.x - p0.x) + 2 * tVal * (p1.x - c.x),
         y: 2 * (1 - tVal) * (c.y - p0.y) + 2 * tVal * (p1.y - c.y),
@@ -185,7 +247,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
       for (let y = 14; y < H; y += step) {
         for (let x = 14; x < W; x += step) {
           ctx.beginPath();
-          ctx.arc(x, y, 0.65, 0, Math.PI * 2);
+          ctx.arc(x, y, 0.75, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -202,8 +264,8 @@ export function LearningSimulation({ theme }: { theme: string }) {
 
       ctx.save();
       ctx.strokeStyle = cfgRef.current.shoulder;
-      ctx.lineWidth = 1.35;
-      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1.45;
+      ctx.globalAlpha = 0.6;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.beginPath();
@@ -215,7 +277,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
       ctx.quadraticCurveTo(cx + r * 0.3, shTop - 2, cx + r * 0.92, cy + r * 0.55);
       ctx.stroke();
 
-      ctx.globalAlpha = 0.18;
+      ctx.globalAlpha = 0.22;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(cx - r * 0.42, cy + r * 0.58);
@@ -229,9 +291,9 @@ export function LearningSimulation({ theme }: { theme: string }) {
       const { cx, cy, r } = head;
       const p = cfgRef.current;
 
-      const pulse = 0.42 + 0.18 * Math.sin(time * 1.1);
+      const pulse = 0.45 + 0.18 * Math.sin(time * 1.1);
       const glow = ctx.createRadialGradient(cx, cy, r * 0.7, cx, cy, r * 2.1);
-      glow.addColorStop(0, p.accent + "22");
+      glow.addColorStop(0, p.accent + "26");
       glow.addColorStop(1, "transparent");
       ctx.save();
       ctx.globalAlpha = pulse;
@@ -242,11 +304,11 @@ export function LearningSimulation({ theme }: { theme: string }) {
       ctx.restore();
 
       const fill = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.35, r * 0.2, cx, cy, r);
-      fill.addColorStop(0, "rgba(255,255,255,0.62)");
-      fill.addColorStop(0.55, "rgba(255,255,255,0.06)");
+      fill.addColorStop(0, "rgba(255,255,255,0.68)");
+      fill.addColorStop(0.55, "rgba(255,255,255,0.08)");
       fill.addColorStop(1, "rgba(255,255,255,0)");
       ctx.save();
-      ctx.globalAlpha = t === "flux" || t === "garden" ? 0.38 : 0.22;
+      ctx.globalAlpha = t === "flux" || t === "garden" ? 0.42 : 0.26;
       ctx.fillStyle = fill;
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.98, 0, Math.PI * 2);
@@ -255,13 +317,13 @@ export function LearningSimulation({ theme }: { theme: string }) {
 
       ctx.save();
       ctx.strokeStyle = p.headStroke;
-      ctx.lineWidth = 1.7;
-      ctx.globalAlpha = 0.92;
-      const breath = 1 + 0.012 * Math.sin(time * 1.4);
+      ctx.lineWidth = 1.8;
+      ctx.globalAlpha = 0.94;
+      const breath = pausedRef.current ? 1 : 1 + 0.012 * Math.sin(time * 1.4);
       ctx.beginPath();
       ctx.arc(cx, cy, r * breath, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.globalAlpha = 0.16;
+      ctx.globalAlpha = 0.22;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.94, 0, Math.PI * 2);
@@ -269,32 +331,43 @@ export function LearningSimulation({ theme }: { theme: string }) {
       ctx.restore();
 
       ctx.save();
-      ctx.globalAlpha = 0.55 + 0.25 * Math.sin(time * 2.2);
+      ctx.globalAlpha = 0.6 + 0.25 * Math.sin(time * 2.2);
       ctx.fillStyle = p.accent;
       ctx.beginPath();
-      ctx.arc(cx, cy - r * 0.72, 1.15, 0, Math.PI * 2);
+      ctx.arc(cx, cy - r * 0.72, 1.3, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    function drawSourceIcon(s: Source) {
+    function drawSourceIcon(s: Source, isFocused: boolean) {
       if (!ctx) return;
-      const { x, y, kind, color } = s;
+      const { x, y, kind, color, plateR } = s;
       const isNarrow = W < 420;
       const sz = Math.min(W, H) * (isNarrow ? 0.032 : 0.028);
-      const plateR = Math.min(W, H) * (isNarrow ? 0.048 : 0.042);
+      const scale = isFocused ? 1.12 : 1;
 
       ctx.save();
-      ctx.fillStyle = t === "studio" ? "#ffffff" : "rgba(255,255,255,0.88)";
-      ctx.strokeStyle = color + "28";
-      ctx.lineWidth = 1;
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.translate(-x, -y);
+
+      ctx.save();
+      ctx.fillStyle = t === "studio" ? "#ffffff" : "rgba(255,255,255,0.94)";
+      ctx.strokeStyle = isFocused ? color + "88" : color + "38";
+      ctx.lineWidth = isFocused ? 1.5 : 1;
+      ctx.shadowColor = isFocused ? color + "28" : "rgba(0,0,0,0.08)";
+      ctx.shadowBlur = isFocused ? 14 : 8;
+      ctx.shadowOffsetY = 2;
+
       ctx.beginPath();
-      const pr = 10;
+      const pr = 11;
       const left = x - plateR;
       const top = y - plateR;
       const w = plateR * 2;
       const h = plateR * 2;
-      const ctxAny = ctx as unknown as { roundRect?: (x: number, y: number, w: number, h: number, r: number) => void };
+      const ctxAny = ctx as unknown as {
+        roundRect?: (x: number, y: number, w: number, h: number, r: number) => void;
+      };
       if (ctxAny.roundRect) {
         ctxAny.roundRect(left, top, w, h, pr);
       } else {
@@ -305,35 +378,45 @@ export function LearningSimulation({ theme }: { theme: string }) {
         ctx.arcTo(left, top, left + w, top, pr);
       }
       ctx.fill();
-      ctx.stroke();
-      ctx.shadowColor = "rgba(0,0,0,0.07)";
-      ctx.shadowBlur = 8;
-      ctx.shadowOffsetY = 2;
-      ctx.fill();
       ctx.shadowColor = "transparent";
+      ctx.stroke();
       ctx.restore();
 
       ctx.save();
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
-      ctx.lineWidth = 1.35;
+      ctx.lineWidth = 1.45;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.globalAlpha = 0.95;
+      ctx.globalAlpha = 0.96;
 
       if (kind === "book") {
         ctx.beginPath();
         ctx.moveTo(x, y - sz * 0.6);
-        ctx.bezierCurveTo(x - sz * 1.45, y - sz * 0.95, x - sz * 1.45, y + sz * 0.65, x - sz * 0.05, y + sz * 0.45);
+        ctx.bezierCurveTo(
+          x - sz * 1.45,
+          y - sz * 0.95,
+          x - sz * 1.45,
+          y + sz * 0.65,
+          x - sz * 0.05,
+          y + sz * 0.45
+        );
         ctx.moveTo(x, y - sz * 0.6);
-        ctx.bezierCurveTo(x + sz * 1.45, y - sz * 0.95, x + sz * 1.45, y + sz * 0.65, x + sz * 0.05, y + sz * 0.45);
+        ctx.bezierCurveTo(
+          x + sz * 1.45,
+          y - sz * 0.95,
+          x + sz * 1.45,
+          y + sz * 0.65,
+          x + sz * 0.05,
+          y + sz * 0.45
+        );
         ctx.stroke();
         ctx.beginPath();
         ctx.moveTo(x, y - sz * 0.6);
         ctx.lineTo(x, y + sz * 0.58);
         ctx.stroke();
-        ctx.globalAlpha = 0.5;
-        ctx.lineWidth = 0.9;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 0.95;
         ctx.beginPath();
         ctx.moveTo(x - sz * 0.95, y - sz * 0.15);
         ctx.lineTo(x - sz * 0.22, y - sz * 0.05);
@@ -341,12 +424,12 @@ export function LearningSimulation({ theme }: { theme: string }) {
         ctx.lineTo(x + sz * 0.95, y - sz * 0.15);
         ctx.stroke();
       } else if (kind === "code") {
-        ctx.font = `${Math.round(sz * 1.45)}px var(--font-jetbrains), monospace`;
+        ctx.font = `600 ${Math.round(sz * 1.45)}px var(--font-jetbrains), monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("</>", x, y + 1);
       } else if (kind === "tools") {
-        s.rot += 0.007;
+        if (!pausedRef.current) s.rot += 0.007;
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(s.rot * 0.6);
@@ -372,31 +455,37 @@ export function LearningSimulation({ theme }: { theme: string }) {
         ctx.moveTo(x - sz * 0.26, y + sz * 0.74);
         ctx.lineTo(x + sz * 0.26, y + sz * 0.74);
         ctx.stroke();
-        ctx.globalAlpha = 0.7;
-        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.75;
+        ctx.lineWidth = 1.05;
         ctx.beginPath();
         ctx.moveTo(x - sz * 0.18, y - sz * 0.42);
         ctx.lineTo(x - sz * 0.18, y + sz * 0.06);
         ctx.moveTo(x + sz * 0.18, y - sz * 0.42);
         ctx.lineTo(x + sz * 0.18, y + sz * 0.06);
         ctx.stroke();
-        ctx.globalAlpha = 0.35;
+        ctx.globalAlpha = 0.45;
         ctx.beginPath();
         ctx.moveTo(x, y - sz * 1.05);
         ctx.lineTo(x, y - sz * 0.88);
         ctx.stroke();
       }
       ctx.restore();
+      ctx.restore();
     }
 
-    function drawParticle(pos: { x: number; y: number }, dir: { x: number; y: number }, color: string, alpha: number) {
+    function drawParticle(
+      pos: { x: number; y: number },
+      dir: { x: number; y: number },
+      color: string,
+      alpha: number
+    ) {
       if (!ctx) return;
       const len = Math.hypot(dir.x, dir.y) || 1;
       const nx = dir.x / len;
       const ny = dir.y / len;
 
       ctx.save();
-      ctx.globalAlpha = alpha * 0.22;
+      ctx.globalAlpha = alpha * 0.26;
       ctx.strokeStyle = color;
       ctx.lineWidth = 3.5;
       ctx.lineCap = "round";
@@ -434,9 +523,9 @@ export function LearningSimulation({ theme }: { theme: string }) {
         ctx.save();
         ctx.strokeStyle = im.color;
         ctx.globalAlpha = (1 - p) * 0.85;
-        ctx.lineWidth = 1.2 + (1 - p) * 0.6;
+        ctx.lineWidth = 1.3 + (1 - p) * 0.6;
         ctx.beginPath();
-        ctx.arc(im.x, im.y, 2 + ease * 13, 0, Math.PI * 2);
+        ctx.arc(im.x, im.y, 2 + ease * 14, 0, Math.PI * 2);
         ctx.stroke();
         if (p < 0.45) {
           ctx.globalAlpha = (1 - p / 0.45) * 0.55;
@@ -449,30 +538,22 @@ export function LearningSimulation({ theme }: { theme: string }) {
       }
     }
 
-    function frame(now: number) {
-      if (!ctx) return;
-      const dt = Math.min((now - last) / 1000, 0.05);
-      last = now;
-      const speedScale = reduceMotion ? 0.35 : 1;
-      clock += dt * speedScale;
-
-      if (!visible || !head) {
-        raf = requestAnimationFrame(frame);
-        return;
-      }
+    function renderScene(dt: number) {
+      if (!ctx || !head) return;
 
       ctx.clearRect(0, 0, W, H);
       drawGrid();
 
       for (const s of sources) {
+        const isFocused = hoveredKindRef.current === s.kind;
         const wob = Math.sin(clock * 0.9 + s.x * 0.01) * 3;
         const mx = s.mid.x + wob;
         const my = s.mid.y - wob * 0.5;
 
         ctx.save();
         ctx.strokeStyle = s.color;
-        ctx.globalAlpha = t === "flux" ? 0.16 : 0.13;
-        ctx.lineWidth = 1;
+        ctx.globalAlpha = isFocused ? 0.36 : t === "flux" ? 0.22 : 0.18;
+        ctx.lineWidth = isFocused ? 1.4 : 1;
         ctx.setLineDash([3, 5]);
         ctx.lineDashOffset = -clock * 22;
         ctx.beginPath();
@@ -480,7 +561,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
         ctx.quadraticCurveTo(mx, my, s.target.x, s.target.y);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.globalAlpha = 0.07;
+        ctx.globalAlpha = isFocused ? 0.16 : 0.08;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(s.x, s.y);
@@ -489,37 +570,38 @@ export function LearningSimulation({ theme }: { theme: string }) {
         ctx.restore();
 
         for (const p of s.particles) {
-          p.t += p.speed * dt * 0.42 * speedScale;
-          let wrapped = false;
-          if (p.t >= 1) {
-            p.t -= 1;
-            wrapped = true;
+          if (!pausedRef.current && dt > 0) {
+            const boost = isFocused ? 1.35 : 1;
+            p.t += p.speed * dt * 0.42 * boost;
+            if (p.t >= 1) {
+              p.t -= 1;
+              impacts.push({ x: s.target.x, y: s.target.y, age: 0, life: 0.52, color: s.color });
+              trails.push({ x: s.target.x, y: s.target.y, a: 1 });
+            }
           }
           const pm = { x: mx, y: my };
           const pos = quadPoint({ x: s.x, y: s.y }, pm, s.target, p.t);
           const tan = quadTangent({ x: s.x, y: s.y }, pm, s.target, p.t);
           const a = p.t < 0.08 ? p.t / 0.08 : p.t > 0.88 ? (1 - p.t) / 0.12 : 1;
           drawParticle(pos, tan, s.color, Math.max(0, Math.min(1, a)));
-
-          if (wrapped) {
-            impacts.push({ x: s.target.x, y: s.target.y, age: 0, life: 0.52, color: s.color });
-            trails.push({ x: s.target.x, y: s.target.y, a: 1 });
-          }
         }
       }
 
       drawShoulders();
       drawHead(clock);
 
-      for (const s of sources) drawSourceIcon(s);
+      for (const s of sources) {
+        drawSourceIcon(s, hoveredKindRef.current === s.kind);
+      }
 
-      drawImpacts(dt * speedScale);
+      if (!pausedRef.current) {
+        drawImpacts(dt);
+      }
 
-      if (trails.length) {
+      if (trails.length && !pausedRef.current) {
         trails = trails.filter((tr) => tr.a > 0.02);
         for (const tr of trails) {
           tr.a *= 0.92;
-          if (!ctx) continue;
           ctx.save();
           ctx.globalAlpha = tr.a * 0.35;
           ctx.fillStyle = cfgRef.current.accent;
@@ -529,42 +611,151 @@ export function LearningSimulation({ theme }: { theme: string }) {
           ctx.restore();
         }
       }
-
-      raf = requestAnimationFrame(frame);
     }
+
+    function frame(now: number) {
+      if (!running) return;
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      if (!pausedRef.current) {
+        clock += dt;
+      }
+      renderScene(dt);
+      if (shouldAnimate()) {
+        raf = requestAnimationFrame(frame);
+      } else {
+        running = false;
+      }
+    }
+
+    function shouldAnimate() {
+      return visible && !contentSkipped && !document.hidden && !pausedRef.current;
+    }
+
+    function syncLoop() {
+      if (shouldAnimate()) {
+        if (!running) {
+          running = true;
+          last = performance.now();
+          raf = requestAnimationFrame(frame);
+        }
+      } else {
+        running = false;
+        cancelAnimationFrame(raf);
+        renderScene(0);
+      }
+    }
+
+    triggerPulseRef.current = (kind) => {
+      const targetSource = kind ? sources.find((s) => s.kind === kind) : undefined;
+      if (targetSource) {
+        impacts.push({
+          x: targetSource.target.x,
+          y: targetSource.target.y,
+          age: 0,
+          life: 0.6,
+          color: targetSource.color,
+        });
+      } else if (head) {
+        impacts.push({
+          x: head.cx,
+          y: head.cy,
+          age: 0,
+          life: 0.65,
+          color: cfgRef.current.accent,
+        });
+      }
+      renderScene(0);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      let match: Source["kind"] | null = null;
+      for (const s of sources) {
+        const hitR = Math.max(s.plateR * 1.45, 26);
+        if (Math.hypot(px - s.x, py - s.y) <= hitR) {
+          match = s.kind;
+          break;
+        }
+      }
+      if (hoveredKindRef.current !== match) {
+        hoveredKindRef.current = match;
+        setHoveredKind(match);
+        if (!shouldAnimate()) renderScene(0);
+      }
+    };
+
+    const onPointerLeave = () => {
+      if (hoveredKindRef.current !== null) {
+        hoveredKindRef.current = null;
+        setHoveredKind(null);
+        if (!shouldAnimate()) renderScene(0);
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      onPointerMove(e);
+      if (hoveredKindRef.current) {
+        triggerPulseRef.current?.(hoveredKindRef.current);
+      }
+    };
+
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerleave", onPointerLeave);
+    canvas.addEventListener("pointerdown", onPointerDown);
 
     const ro = new ResizeObserver(() => {
       buildLayout();
+      renderScene(0);
     });
     ro.observe(wrap);
 
     const io = new IntersectionObserver(
       (entries) => {
         visible = entries[0]?.isIntersecting ?? true;
-        if (visible) {
-          last = performance.now();
-        }
+        syncLoop();
       },
       { threshold: 0.05 }
     );
     io.observe(wrap);
 
-    buildLayout();
-    raf = requestAnimationFrame((curr) => {
-      last = curr;
-      raf = requestAnimationFrame(frame);
-    });
+    const onContentVis = (e: Event) => {
+      const ev = e as Event & { skipped?: boolean };
+      contentSkipped = Boolean(ev.skipped);
+      syncLoop();
+    };
+    wrap.addEventListener("contentvisibilityautostatechange", onContentVis);
 
-    const onResize = () => buildLayout();
+    const onVisibilityChange = () => syncLoop();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    const onResize = () => {
+      buildLayout();
+      renderScene(0);
+    };
     window.addEventListener("resize", onResize);
 
+    buildLayout();
+    renderScene(0);
+    syncLoop();
+
     return () => {
+      running = false;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
+      wrap.removeEventListener("contentvisibilityautostatechange", onContentVis);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("resize", onResize);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerleave", onPointerLeave);
+      canvas.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [t]);
+  }, [t, paused]);
+
+  const activeInfo = hoveredKind ? SOURCE_DETAILS[hoveredKind] : null;
 
   return (
     <div className="mx-auto w-full">
@@ -573,17 +764,47 @@ export function LearningSimulation({ theme }: { theme: string }) {
         className="relative mx-auto w-full overflow-hidden rounded-[18px] border bg-card shadow-sm sm:rounded-[22px] aspect-[1.15/1] sm:aspect-[1.52/1]"
         style={{
           minHeight: 220,
-          maxHeight: 440,
+          maxHeight: 420,
           boxShadow: "var(--shadow-soft)",
           borderColor: "var(--border)",
         }}
       >
+        <p className="visually-hidden">
+          Interactive diagram illustrating continuous learning from Study, Code, Tools, and Ideas into daily practice.
+        </p>
+
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full"
+          className={`absolute inset-0 h-full w-full ${hoveredKind ? "cursor-pointer" : "cursor-default"}`}
           style={{ display: "block" }}
         />
+
+        {/* WCAG 2.2.2 Pause / Play control for continuous animation */}
+        <button
+          type="button"
+          onClick={() => setPaused((p) => !p)}
+          aria-label={paused ? "Play simulation animation" : "Pause simulation animation"}
+          className="touch-target absolute top-3 right-3 z-10 grid h-8 w-8 place-items-center rounded-full border bg-card/90 text-foreground shadow-sm backdrop-blur transition-colors hover:bg-muted"
+        >
+          {paused ? (
+            <Play className="h-3.5 w-3.5 translate-x-[0.5px]" aria-hidden="true" />
+          ) : (
+            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </button>
+
+        {/* On-demand hover/tap detail badge — hidden at rest */}
+        {activeInfo && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border bg-card/95 px-3 py-1 text-xs shadow-md backdrop-blur animate-in fade-in-0 zoom-in-95 duration-150"
+          >
+            <span className="font-semibold text-foreground">{activeInfo.title}</span>
+            <span className="text-muted-foreground">· {activeInfo.subtitle}</span>
+          </div>
+        )}
       </div>
     </div>
   );

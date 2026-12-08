@@ -12,13 +12,21 @@ import {
   RefreshCw,
   Activity,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 
 const USERNAME = "sayid2kx";
 const API_URL = `https://api.github.com/users/${USERNAME}`;
 const PROFILE_URL = `https://github.com/${USERNAME}`;
+const CACHE_KEY = "github-profile-cache-v1";
+const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+const THEME_CHART_HEX: Record<string, string> = {
+  garden: "2d6a4f",
+  flux: "7c3aed",
+  cupertino: "0066cc",
+  paper: "b2492a",
+  studio: "1d1d1f",
+};
 
 type GitHubUser = {
   login: string;
@@ -36,8 +44,7 @@ type GitHubUser = {
   updated_at: string;
 };
 
-// Snapshot fallback (verified 2026-09-07) so the section never looks empty
-// if the API is rate-limited (60 req/hr unauthenticated) or offline.
+// Snapshot fallback so the section remains informative if offline or rate-limited.
 const FALLBACK_USER: GitHubUser = {
   login: "sayid2kx",
   name: "Sarowar Jahan Sayid",
@@ -81,8 +88,10 @@ function formatDate(iso: string) {
 }
 
 export function GitHubProfile({
+  theme = "garden",
   onHover,
 }: {
+  theme?: string;
   onHover?: (hovering: boolean) => void;
 }) {
   const [user, setUser] = useState<GitHubUser | null>(null);
@@ -92,12 +101,39 @@ export function GitHubProfile({
   const [retryKey, setRetryKey] = useState(0);
   const [chartError, setChartError] = useState(false);
 
+  const chartHex = THEME_CHART_HEX[theme] ?? THEME_CHART_HEX.garden;
+
+  useEffect(() => {
+    setChartError(false);
+  }, [chartHex]);
+
   useEffect(() => {
     const ctrl = new AbortController();
+    const forceRefresh = retryKey > 0;
+
+    if (!forceRefresh) {
+      try {
+        const raw = sessionStorage.getItem(CACHE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { ts: number; data: GitHubUser };
+          if (Date.now() - parsed.ts < CACHE_TTL_MS && parsed.data?.login) {
+            setUser(parsed.data);
+            setLive(true);
+            setError(false);
+            setLoading(false);
+            return () => ctrl.abort();
+          }
+        }
+      } catch {}
+    }
+
     setLoading(true);
     setError(false);
 
-    fetch(API_URL, { signal: ctrl.signal, cache: "force-cache" })
+    fetch(API_URL, {
+      signal: ctrl.signal,
+      cache: forceRefresh ? "no-store" : "default",
+    })
       .then((res) => {
         if (!res.ok) throw new Error(`GitHub API: ${res.status}`);
         return res.json();
@@ -106,10 +142,15 @@ export function GitHubProfile({
         setUser(data);
         setLive(true);
         setLoading(false);
+        try {
+          sessionStorage.setItem(
+            CACHE_KEY,
+            JSON.stringify({ ts: Date.now(), data })
+          );
+        } catch {}
       })
       .catch((err) => {
         if (err?.name === "AbortError") return;
-        // Graceful fallback — never leave the section empty on static export.
         setUser(FALLBACK_USER);
         setLive(false);
         setError(true);
@@ -123,229 +164,279 @@ export function GitHubProfile({
   const memberSince = formatDate(display.created_at);
 
   return (
-    <Card className="rounded-[20px] border shadow-sm sm:rounded-[24px]">
-      <CardContent className="p-4 sm:p-6 md:p-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
+    <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
+            04 · Open Source
+          </span>
+          <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
             On GitHub
           </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className="self-start rounded-full gap-1.5 sm:self-auto">
-              <GitHubMark className="h-3 w-3" /> @{USERNAME}
-            </Badge>
-            <Badge
-              variant={live && !loading ? "secondary" : "outline"}
-              className="rounded-full gap-1.5 font-mono text-[11px]"
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  loading
-                    ? "animate-pulse bg-muted-foreground"
-                    : live
-                      ? "bg-green-500"
-                      : "bg-amber-500"
-                }`}
-              />
-              {loading ? "Syncing…" : live ? "Live" : "Cached"}
-            </Badge>
-          </div>
         </div>
-        <Separator className="my-6" />
 
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge className="rounded-full gap-1.5">
+            <GitHubMark className="h-3 w-3" /> @{USERNAME}
+          </Badge>
+          <Badge
+            variant={live && !loading ? "secondary" : "outline"}
+            className="rounded-full gap-1.5 font-mono text-[11px]"
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                loading
+                  ? "animate-pulse bg-muted-foreground"
+                  : live
+                    ? "bg-emerald-600"
+                    : "bg-amber-600"
+              }`}
+              aria-hidden="true"
+            />
+            {loading ? "Syncing…" : live ? "Live" : "Snapshot"}
+          </Badge>
+        </div>
+      </div>
+
+      <div className="mt-6">
         {loading && !user ? (
           <div
             aria-label="Loading GitHub profile"
             aria-busy="true"
-            className="grid gap-4 md:grid-cols-[0.9fr_1.6fr]"
+            className="space-y-4"
           >
-            <div className="flex items-center gap-4 rounded-2xl border bg-card p-5">
-              <div className="h-16 w-16 shrink-0 animate-pulse rounded-full bg-muted sm:h-20 sm:w-20" />
-              <div className="flex-1 space-y-2">
-                <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
-                <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
-                <div className="h-3 w-full animate-pulse rounded bg-muted" />
+            <div className="grid gap-4 lg:grid-cols-[1.05fr_1.45fr]">
+              <div className="flex items-center gap-4 rounded-2xl border bg-muted/25 p-5">
+                <div className="h-16 w-16 shrink-0 animate-pulse rounded-full bg-muted sm:h-20 sm:w-20" />
+                <div className="flex-1 space-y-2.5">
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+                  <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
+                  <div className="h-3 w-full animate-pulse rounded bg-muted" />
+                  <div className="h-8 w-28 animate-pulse rounded-full bg-muted" />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="grid min-h-[116px] animate-pulse place-items-center rounded-2xl border bg-muted/25 p-5"
+                  >
+                    <div className="h-6 w-10 rounded bg-muted" />
+                    <div className="mt-2 h-3 w-14 rounded bg-muted" />
+                  </div>
+                ))}
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="grid animate-pulse place-items-center rounded-2xl border p-5"
-                >
-                  <div className="h-6 w-10 rounded bg-muted" />
-                  <div className="mt-2 h-3 w-14 rounded bg-muted" />
-                </div>
-              ))}
-            </div>
+            <div className="h-[190px] animate-pulse rounded-2xl border bg-muted/25 p-5" />
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-[0.9fr_1.6fr]">
-            {/* Profile card */}
+          <div className="space-y-4">
+            <div className="grid gap-4 lg:grid-cols-[1.05fr_1.45fr]">
+              {/* Profile card */}
+              <div
+                onMouseEnter={() => onHover?.(true)}
+                onMouseLeave={() => onHover?.(false)}
+                className="flex flex-col items-start gap-4 rounded-2xl border bg-muted/25 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:flex-row sm:items-center"
+              >
+                <img
+                  src={display.avatar_url}
+                  alt={`${display.name ?? display.login} GitHub avatar`}
+                  width={80}
+                  height={80}
+                  decoding="async"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (!img.src.endsWith("/assets/sayid-new.webp")) {
+                      img.src = "/assets/sayid-new.webp";
+                    }
+                  }}
+                  className="h-16 w-16 shrink-0 rounded-full border bg-card object-cover shadow-sm sm:h-20 sm:w-20"
+                />
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-heading text-lg leading-tight text-foreground">
+                    {display.name ?? display.login}
+                  </h3>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    @{display.login}
+                  </p>
+                  {display.bio && (
+                    <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
+                      {display.bio}
+                    </p>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {display.location && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        {display.location}
+                      </span>
+                    )}
+                    {display.company && (
+                      <span className="inline-flex items-center gap-1">
+                        <Building2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        {display.company}
+                      </span>
+                    )}
+                  </div>
+                  <a
+                    href={display.html_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onMouseEnter={() => onHover?.(true)}
+                    onMouseLeave={() => onHover?.(false)}
+                    className="touch-target mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                  >
+                    <GitHubMark className="h-3.5 w-3.5" /> View Profile
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+
+              {/* Stats + Meta */}
+              <div className="flex flex-col justify-between gap-3">
+                <div className="grid grid-cols-3 gap-3 flex-1">
+                  <div className="flex flex-col items-center justify-center rounded-2xl border bg-muted/25 p-4 text-center shadow-sm sm:p-5">
+                    <BookMarked className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <div className="tabular-nums mt-1.5 text-2xl font-bold tracking-tight sm:text-3xl">
+                      {display.public_repos}
+                    </div>
+                    <div className="mt-1 font-mono text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
+                      Repos
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-center justify-center rounded-2xl border bg-muted/25 p-4 text-center shadow-sm sm:p-5">
+                    <Users className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <div className="tabular-nums mt-1.5 text-2xl font-bold tracking-tight sm:text-3xl">
+                      {display.followers}
+                    </div>
+                    <div className="mt-1 font-mono text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
+                      Followers
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-center justify-center rounded-2xl border bg-muted/25 p-4 text-center shadow-sm sm:p-5">
+                    <Users className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <div className="tabular-nums mt-1.5 text-2xl font-bold tracking-tight sm:text-3xl">
+                      {display.following}
+                    </div>
+                    <div className="mt-1 font-mono text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
+                      Following
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                      <CalendarDays className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      Since {memberSince}
+                    </span>
+                    {display.blog && (
+                      <a
+                        href={
+                          display.blog.startsWith("http")
+                            ? display.blog
+                            : `https://${display.blog}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-foreground/85 hover:text-primary transition-colors"
+                      >
+                        <Link2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="max-w-[200px] truncate">
+                          {display.blog.replace(/^https?:\/\//, "")}
+                        </span>
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {error ? (
+                      <button
+                        type="button"
+                        onClick={() => setRetryKey((k) => k + 1)}
+                        className="touch-target inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 font-medium text-primary hover:bg-muted transition-colors"
+                      >
+                        <RefreshCw
+                          className={`h-3 w-3 ${loading ? "animate-spin" : ""}`}
+                          aria-hidden="true"
+                        />
+                        Retry live
+                      </button>
+                    ) : (
+                      <span>Updated {formatDate(display.updated_at)}</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Theme-matched contribution graph */}
             <div
               onMouseEnter={() => onHover?.(true)}
               onMouseLeave={() => onHover?.(false)}
-              className="flex items-center gap-4 rounded-2xl border bg-card p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+              className="rounded-2xl border bg-muted/25 p-4 shadow-sm transition-all hover:shadow-md sm:p-5"
             >
-              <img
-                src={display.avatar_url}
-                alt={`${display.name ?? display.login} GitHub avatar`}
-                width={80}
-                height={80}
-                loading="lazy"
-                className="h-16 w-16 shrink-0 rounded-full border object-cover shadow-sm sm:h-20 sm:w-20"
-              />
-              <div className="min-w-0 flex-1">
-                <h3 className="font-heading truncate text-lg leading-tight">
-                  {display.name ?? display.login}
-                </h3>
-                <p className="font-mono text-xs text-muted-foreground">
-                  @{display.login}
-                </p>
-                {display.bio && (
-                  <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">
-                    {display.bio}
-                  </p>
-                )}
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  {display.location && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3 w-3" /> {display.location}
-                    </span>
-                  )}
-                  {display.company && (
-                    <span className="inline-flex items-center gap-1">
-                      <Building2 className="h-3 w-3" /> {display.company}
-                    </span>
-                  )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="grid h-8 w-8 place-items-center rounded-lg border bg-card text-primary">
+                    <Activity className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <h3 className="font-heading text-base">Contributions</h3>
+                  <Badge variant="secondary" className="rounded-full font-mono text-[11px]">
+                    last 12 months
+                  </Badge>
                 </div>
                 <a
-                  href={display.html_url}
+                  href={PROFILE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onMouseEnter={() => onHover?.(true)}
-                  onMouseLeave={() => onHover?.(false)}
-                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary transition-colors"
                 >
-                  <GitHubMark className="h-3.5 w-3.5" /> View Profile{" "}
-                  <ExternalLink className="h-3 w-3" />
+                  @{USERNAME} <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               </div>
-            </div>
 
-            {/* Stats */}
-            <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-3 gap-3">
-                <div className="grid place-items-center rounded-2xl border bg-card p-4 text-center shadow-sm sm:p-5">
-                  <BookMarked className="h-4 w-4 text-primary" />
-                  <div className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-                    {display.public_repos}
-                  </div>
-                  <div className="mt-1 font-mono text-[10px] font-semibold tracking-widest uppercase opacity-60">
-                    Repos
-                  </div>
+              {!chartError ? (
+                <div
+                  role="region"
+                  tabIndex={0}
+                  aria-label="GitHub daily contribution activity chart"
+                  className="mt-3 overflow-x-auto rounded-xl border bg-card p-3"
+                >
+                  <img
+                    src={`https://ghchart.rshah.org/${chartHex}/${USERNAME}`}
+                    alt={`GitHub contribution graph for ${USERNAME} over the last 12 months`}
+                    width={663}
+                    height={104}
+                    decoding="async"
+                    onError={() => setChartError(true)}
+                    className="h-auto w-full min-w-[640px] object-contain"
+                  />
                 </div>
-                <div className="grid place-items-center rounded-2xl border bg-card p-4 text-center shadow-sm sm:p-5">
-                  <Users className="h-4 w-4 text-primary" />
-                  <div className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-                    {display.followers}
-                  </div>
-                  <div className="mt-1 font-mono text-[10px] font-semibold tracking-widest uppercase opacity-60">
-                    Followers
-                  </div>
-                </div>
-                <div className="grid place-items-center rounded-2xl border bg-card p-4 text-center shadow-sm sm:p-5">
-                  <Users className="h-4 w-4 text-primary" />
-                  <div className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-                    {display.following}
-                  </div>
-                  <div className="mt-1 font-mono text-[10px] font-semibold tracking-widest uppercase opacity-60">
-                    Following
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <Badge variant="secondary" className="rounded-full gap-1">
-                  <CalendarDays className="h-3 w-3" /> Since {memberSince}
-                </Badge>
-                {display.blog && (
+              ) : (
+                <div className="mt-3 flex flex-col items-center justify-between gap-3 rounded-xl border bg-card p-4 text-center sm:flex-row sm:text-left">
+                  <p className="text-xs text-muted-foreground">
+                    Live contribution chart is temporarily unavailable offline or behind strict network filters.
+                  </p>
                   <a
-                    href={
-                      display.blog.startsWith("http")
-                        ? display.blog
-                        : `https://${display.blog}`
-                    }
+                    href={PROFILE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium hover:text-primary transition-colors"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border bg-muted px-3 py-1.5 text-xs font-medium text-foreground hover:bg-primary hover:text-primary-foreground transition-colors"
                   >
-                    <Link2 className="h-3 w-3" />
-                    <span className="max-w-[220px] truncate">
-                      {display.blog.replace(/^https?:\/\//, "")}
-                    </span>
+                    Open GitHub Profile
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
                   </a>
-                )}
-                {error ? (
-                  <span className="inline-flex items-center gap-2">
-                    <span>Showing cached info.</span>
-                    <button
-                      onClick={() => setRetryKey((k) => k + 1)}
-                      className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                    >
-                      <RefreshCw className="h-3 w-3" /> Retry live
-                    </button>
-                  </span>
-                ) : (
-                  <span>Updated {formatDate(display.updated_at)}</span>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Contribution graph — rendered from public contributions chart,
-            works with static export (plain <img>, no API token needed). */}
-        {!chartError && (
-          <div
-            onMouseEnter={() => onHover?.(true)}
-            onMouseLeave={() => onHover?.(false)}
-            className="mt-4 rounded-2xl border bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="grid h-8 w-8 place-items-center rounded-lg border bg-[var(--accent)]/15 text-primary">
-                  <Activity className="h-4 w-4" />
                 </div>
-                <h3 className="font-heading text-base">Contributions</h3>
-                <Badge variant="secondary" className="rounded-full font-mono text-[11px]">
-                  last 12 months
-                </Badge>
-              </div>
-              <a
-                href={`${PROFILE_URL}?tab=overview&from=${new Date().getFullYear() - 1}-09-01&to=${new Date().getFullYear()}-09-01`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary transition-colors"
-              >
-                @{USERNAME} <ExternalLink className="h-3 w-3" />
-              </a>
+              )}
+
+              <p className="mt-2.5 text-xs text-muted-foreground">
+                Daily public contributions. View repositories and full commit history on GitHub.
+              </p>
             </div>
-            <div className="mt-3 overflow-x-auto rounded-xl border bg-background/60 p-3">
-              <img
-                src={`https://ghchart.rshah.org/${USERNAME}`}
-                alt={`GitHub contribution graph for ${USERNAME}`}
-                loading="lazy"
-                onError={() => setChartError(true)}
-                className="h-auto w-full min-w-[640px] object-contain"
-              />
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              Daily public contributions. Click through to see the full activity
-              on GitHub.
-            </p>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
