@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -7,19 +7,12 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#f0f4f8",
+  themeColor: "#ffffff",
 };
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
-  display: "swap",
-});
-
-const instrument = Instrument_Serif({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-instrument",
   display: "swap",
 });
 
@@ -68,15 +61,10 @@ export default function RootLayout({
       <head>
         <meta name="color-scheme" content="light" />
         <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var s=localStorage.getItem("portfolio-theme");var v=["garden","cupertino","paper","studio","flux"];var t=v.indexOf(s)!==-1?s:"garden";document.documentElement.setAttribute("data-theme",t);}catch(e){document.documentElement.setAttribute("data-theme","garden");}})();`,
-          }}
-        />
       </head>
       <body
         suppressHydrationWarning
-        className={`${inter.variable} ${instrument.variable} ${jetbrains.variable} min-h-full flex flex-col bg-background text-foreground antialiased`}
+        className={`${inter.variable} ${jetbrains.variable} min-h-full flex flex-col bg-background text-foreground antialiased`}
       >
         {children}
       </body>

@@ -21,13 +21,7 @@ const PROFILE_URL = `https://github.com/${USERNAME}`;
 const CACHE_KEY = "github-profile-cache-v1";
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
-const THEME_CHART_HEX: Record<string, string> = {
-  garden: "2d6a4f",
-  flux: "7c3aed",
-  cupertino: "0066cc",
-  paper: "b2492a",
-  studio: "1d1d1f",
-};
+const CHART_HEX = "1d1d1f";
 
 type GitHubUser = {
   login: string;
@@ -88,13 +82,7 @@ function formatDate(iso: string) {
   }
 }
 
-export function GitHubProfile({
-  theme = "garden",
-  onHover,
-}: {
-  theme?: string;
-  onHover?: (hovering: boolean) => void;
-}) {
+export function GitHubProfile() {
   const [user, setUser] = useState<GitHubUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(false);
@@ -102,11 +90,7 @@ export function GitHubProfile({
   const [retryKey, setRetryKey] = useState(0);
   const [chartError, setChartError] = useState(false);
 
-  const chartHex = THEME_CHART_HEX[theme] ?? THEME_CHART_HEX.garden;
-
-  useEffect(() => {
-    setChartError(false);
-  }, [chartHex]);
+  const chartHex = CHART_HEX;
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -235,8 +219,6 @@ export function GitHubProfile({
             <div className="grid gap-4 lg:grid-cols-[1.05fr_1.45fr]">
               {/* Profile card */}
               <div
-                onMouseEnter={() => onHover?.(true)}
-                onMouseLeave={() => onHover?.(false)}
                 className="flex flex-col items-start gap-4 rounded-2xl border bg-muted/25 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:flex-row sm:items-center"
               >
                 <img
@@ -283,8 +265,6 @@ export function GitHubProfile({
                     href={display.html_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onMouseEnter={() => onHover?.(true)}
-                    onMouseLeave={() => onHover?.(false)}
                     className="touch-target mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                   >
                     <GitHubMark className="h-3.5 w-3.5" /> View Profile
@@ -371,10 +351,8 @@ export function GitHubProfile({
               </div>
             </div>
 
-            {/* Theme-matched contribution graph */}
+            {/* Contribution graph */}
             <div
-              onMouseEnter={() => onHover?.(true)}
-              onMouseLeave={() => onHover?.(false)}
               className="rounded-2xl border bg-muted/25 p-4 shadow-sm transition-all hover:shadow-md sm:p-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">

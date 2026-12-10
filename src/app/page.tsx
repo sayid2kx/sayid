@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import {
   motion,
   AnimatePresence,
   MotionConfig,
-  useMotionValue,
   useSpring,
   useScroll,
 } from "framer-motion";
@@ -42,7 +41,6 @@ import { Separator } from "@/components/ui/separator";
 import { LearningSimulation } from "@/components/LearningSimulation";
 import { GitHubProfile } from "@/components/GitHubProfile";
 import { GalleryRing } from "@/components/GalleryRing";
-import { ThemeSwitcher, themes } from "@/components/ThemeSwitcher";
 import { StoreStatus } from "@/components/StoreStatus";
 
 const EMAIL = "sayid2kx@gmail.com";
@@ -140,47 +138,7 @@ const storeCategories = [
   },
 ];
 
-function Magnetic({
-  children,
-  strength = 0.22,
-}: {
-  children: React.ReactNode;
-  strength?: number;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const sx2 = useSpring(mx, { damping: 18, stiffness: 260 });
-  const sy2 = useSpring(my, { damping: 18, stiffness: 260 });
-
-  const onMove = (e: React.MouseEvent) => {
-    if (!ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    mx.set((e.clientX - cx) * strength);
-    my.set((e.clientY - cy) * strength);
-  };
-  const onLeave = () => {
-    mx.set(0);
-    my.set(0);
-  };
-
-  return (
-    <motion.div
-      ref={ref}
-      onMouseMove={onMove}
-      onMouseLeave={onLeave}
-      style={{ x: sx2, y: sy2 }}
-      className="inline-flex"
-    >
-      {children}
-    </motion.div>
-  );
-}
-
 export default function Home() {
-  const [theme, setTheme] = useState("garden");
   const [scrolled, setScrolled] = useState(false);
   const [showTop, setShowTop] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -188,20 +146,6 @@ export default function Home() {
   const [year, setYear] = useState(2026);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
-  const [cursorHover, setCursorHover] = useState(false);
-  const [cursorVisible, setCursorVisible] = useState(false);
-
-  const mX = useMotionValue(0);
-  const mY = useMotionValue(0);
-  const cX = useSpring(mX, { damping: 26, stiffness: 320 });
-  const cY = useSpring(mY, { damping: 26, stiffness: 320 });
-  const aX = useSpring(mX, { damping: 40, stiffness: 80 });
-  const aY = useSpring(mY, { damping: 40, stiffness: 80 });
-
-  const hRX = useMotionValue(0);
-  const hRY = useMotionValue(0);
-  const hX = useSpring(hRX, { damping: 14, stiffness: 140 });
-  const hY = useSpring(hRY, { damping: 14, stiffness: 140 });
 
   const { scrollYProgress } = useScroll();
   const progressScale = useSpring(scrollYProgress, {
@@ -210,24 +154,9 @@ export default function Home() {
     restDelta: 0.001,
   });
 
-  const isFlux = theme === "flux";
-
   useEffect(() => {
     setYear(new Date().getFullYear());
-    const stored = localStorage.getItem("portfolio-theme");
-    if (stored && themes.some((t) => t.id === stored)) setTheme(stored);
-    else {
-      const attr = document.documentElement.getAttribute("data-theme");
-      if (attr) setTheme(attr);
-    }
   }, []);
-
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    try {
-      localStorage.setItem("portfolio-theme", theme);
-    } catch {}
-  }, [theme]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -265,52 +194,6 @@ export default function Home() {
     sections.forEach((s) => io.observe(s));
     return () => io.disconnect();
   }, []);
-
-  // Flux cursor halo + aurora tracking (desktop fine pointer only)
-  useEffect(() => {
-    if (!isFlux) {
-      setCursorVisible(false);
-      return;
-    }
-    const canHover = window.matchMedia(
-      "(hover: hover) and (pointer: fine)"
-    ).matches;
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (!canHover || reduce) return;
-
-    const onMove = (e: MouseEvent) => {
-      mX.set(e.clientX);
-      mY.set(e.clientY);
-      if (!cursorVisible) setCursorVisible(true);
-    };
-    const onLeave = () => setCursorVisible(false);
-    const onEnter = () => setCursorVisible(true);
-
-    window.addEventListener("mousemove", onMove);
-    document.addEventListener("mouseleave", onLeave);
-    document.addEventListener("mouseenter", onEnter);
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      document.removeEventListener("mouseleave", onLeave);
-      document.removeEventListener("mouseenter", onEnter);
-    };
-  }, [isFlux, mX, mY, cursorVisible]);
-
-  const onHeroMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isFlux) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    hRY.set((e.clientX - cx) * 0.045);
-    hRX.set((e.clientY - cy) * -0.045);
-  };
-
-  const onHeroLeave = () => {
-    hRX.set(0);
-    hRY.set(0);
-  };
 
   const handleCopyEmail = async () => {
     try {
@@ -351,73 +234,8 @@ export default function Home() {
           Skip to main content
         </a>
 
-        {/* Flux scroll progress */}
-        <motion.div className="flux-progress" style={{ scaleX: progressScale }} />
-
-        {/* Flux subtle interactive halo (never hides native cursor) */}
-        {isFlux && (
-          <motion.div
-            aria-hidden="true"
-            className={`flux-cursor ${cursorVisible ? "is-visible" : ""} ${
-              cursorHover ? "is-hover" : ""
-            }`}
-            style={{ x: cX, y: cY }}
-          />
-        )}
-
-        {/* Flux aurora — light mesh with cursor follow */}
-        {isFlux && (
-          <div className="flux-aurora" aria-hidden="true">
-            <div className="flux-aurora__grid" />
-            <div className="flux-aurora__glow" />
-            <motion.div
-              className="flux-aurora__orb"
-              style={{
-                width: 620,
-                height: 620,
-                left: -90,
-                top: -140,
-                background:
-                  "radial-gradient(ellipse at center, rgba(124,58,237,0.18), rgba(124,58,237,0) 68%)",
-                x: aX,
-                y: aY,
-              }}
-            />
-            <div
-              className="flux-aurora__orb"
-              style={{
-                width: 680,
-                height: 680,
-                right: -110,
-                top: 100,
-                left: "auto",
-                background:
-                  "radial-gradient(ellipse at center, rgba(79,70,229,0.14), transparent 66%)",
-              }}
-            />
-            <div
-              className="flux-aurora__orb"
-              style={{
-                width: 540,
-                height: 540,
-                left: "34%",
-                top: "38%",
-                background:
-                  "radial-gradient(ellipse at center, rgba(6,182,212,0.11), transparent 70%)",
-              }}
-            />
-          </div>
-        )}
-
-        {/* Garden ambient blobs */}
-        <div
-          className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-          aria-hidden="true"
-        >
-          <div className="ambient-blob absolute -top-40 -left-32 h-[520px] w-[520px] rounded-full bg-[#95d5b2] blur-[70px] opacity-[var(--blob-opacity)] animate-[move_26s_infinite_alternate]" />
-          <div className="ambient-blob absolute -bottom-40 -right-32 h-[620px] w-[620px] rounded-full bg-[#52b788] blur-[70px] opacity-[var(--blob-opacity)] animate-[move_32s_infinite_alternate-reverse]" />
-          <div className="absolute top-[48%] left-[54%] h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d8f3dc] blur-[70px] opacity-[var(--blob-opacity)]" />
-        </div>
+        {/* Scroll progress */}
+        <motion.div className="scroll-progress" style={{ scaleX: progressScale }} />
 
         {/* HEADER / NAVIGATION */}
         <header
@@ -436,8 +254,6 @@ export default function Home() {
             <a
               href="#top"
               onClick={scrollTop}
-              onMouseEnter={() => isFlux && setCursorHover(true)}
-              onMouseLeave={() => isFlux && setCursorHover(false)}
               className="flex items-center gap-2.5 rounded-full pr-1 shrink-0"
               aria-label="Sarowar Jahan Sayid — Back to top"
             >
@@ -464,8 +280,6 @@ export default function Home() {
                     <a
                       href={l.href}
                       aria-current={isActive ? "location" : undefined}
-                      onMouseEnter={() => isFlux && setCursorHover(true)}
-                      onMouseLeave={() => isFlux && setCursorHover(false)}
                       className={`inline-flex items-center rounded-full px-2.5 py-1.5 font-mono text-[11px] font-semibold tracking-[0.11em] uppercase transition-colors lg:px-3 ${
                         isActive
                           ? "target-current bg-primary text-primary-foreground shadow-sm"
@@ -479,16 +293,8 @@ export default function Home() {
               })}
             </ul>
 
-            {/* Right controls: Theme Switcher (desktop + mobile) & Mobile Menu */}
+            {/* Right controls: Mobile Menu */}
             <div className="flex items-center gap-2">
-              <ThemeSwitcher
-                theme={theme}
-                onSelect={setTheme}
-                onHover={(h) => {
-                  if (isFlux) setCursorHover(h);
-                }}
-              />
-
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger
                   render={
@@ -545,7 +351,7 @@ export default function Home() {
           tabIndex={-1}
           className="mx-auto w-full max-w-[1200px] px-3 pt-[72px] sm:px-4 sm:pt-[88px] md:px-6 md:pt-[104px] focus:outline-none"
         >
-          {/* Outer editorial container with subtle per-theme --main-gradient hairline */}
+          {/* Outer editorial container with --main-gradient hairline */}
           <div
             className="relative rounded-[20px] p-[1.5px] shadow-xl sm:rounded-[28px]"
             style={{ background: "var(--main-gradient)" }}
@@ -622,8 +428,6 @@ export default function Home() {
                   <div className="mt-6 flex flex-wrap items-center gap-3">
                     <a
                       href="#store"
-                      onMouseEnter={() => isFlux && setCursorHover(true)}
-                      onMouseLeave={() => isFlux && setCursorHover(false)}
                       className="touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md max-sm:w-full"
                     >
                       <Store className="h-4 w-4" aria-hidden="true" />
@@ -632,8 +436,6 @@ export default function Home() {
                     </a>
                     <a
                       href="#contact"
-                      onMouseEnter={() => isFlux && setCursorHover(true)}
-                      onMouseLeave={() => isFlux && setCursorHover(false)}
                       className="touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-full border bg-card px-5 py-2 text-sm font-medium text-foreground shadow-xs transition-all hover:-translate-y-0.5 hover:bg-muted hover:shadow-md max-sm:w-full"
                     >
                       <Mail className="h-4 w-4" aria-hidden="true" />
@@ -709,8 +511,6 @@ export default function Home() {
                         rel={s.external ? "noopener noreferrer" : undefined}
                         aria-label={s.label}
                         title={s.label}
-                        onMouseEnter={() => isFlux && setCursorHover(true)}
-                        onMouseLeave={() => isFlux && setCursorHover(false)}
                         className="touch-target grid h-11 w-11 place-items-center rounded-xl border bg-card text-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary hover:text-primary-foreground hover:border-primary sm:h-10 sm:w-10"
                       >
                         {s.icon}
@@ -719,42 +519,9 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div
-                  className="flex items-center justify-center px-4 sm:px-0"
-                  style={{ perspective: isFlux ? 800 : undefined }}
-                >
-                  <motion.div
-                    className="relative w-full max-w-[230px] sm:max-w-[270px] md:max-w-[330px]"
-                    onMouseMove={onHeroMove}
-                    onMouseLeave={onHeroLeave}
-                    style={
-                      isFlux
-                        ? {
-                            rotateX: hX,
-                            rotateY: hY,
-                            transformStyle: "preserve-3d",
-                          }
-                        : undefined
-                    }
-                    transition={{ type: "spring", stiffness: 220, damping: 18 }}
-                  >
+                <div className="flex items-center justify-center px-4 sm:px-0">
+                  <motion.div className="relative w-full max-w-[230px] sm:max-w-[270px] md:max-w-[330px]">
                     <div className="absolute -inset-3 rounded-full bg-gradient-to-tr from-[var(--accent)]/20 via-transparent to-[var(--accent)]/10 blur-2xl" />
-                    {isFlux && (
-                      <>
-                        <motion.div
-                          aria-hidden="true"
-                          className="absolute -inset-6 rounded-full border border-violet-500/15 hidden md:block"
-                          animate={{ rotate: 360 }}
-                          transition={{
-                            duration: 24,
-                            repeat: Infinity,
-                            ease: "linear",
-                          }}
-                          style={{ borderStyle: "dashed" }}
-                        />
-                        <div className="absolute -inset-10 bg-gradient-to-br from-violet-600/8 via-transparent to-cyan-500/8 blur-2xl rounded-full pointer-events-none" />
-                      </>
-                    )}
                     <div className="relative aspect-square w-full overflow-hidden rounded-full border bg-card p-1.5 shadow-2xl">
                       <div className="h-full w-full overflow-hidden rounded-full border-4 border-card">
                         <Image
@@ -769,23 +536,14 @@ export default function Home() {
                       </div>
                     </div>
 
-                    <motion.a
+                    <a
                       href="#store"
                       aria-label="Explore Shahin Machinery Store"
                       title="Shahin Machinery Store"
-                      onMouseEnter={() => isFlux && setCursorHover(true)}
-                      onMouseLeave={() => isFlux && setCursorHover(false)}
-                      animate={isFlux ? { y: [0, -5, 0] } : undefined}
-                      transition={
-                        isFlux
-                          ? { duration: 3.2, repeat: Infinity, ease: "easeInOut" }
-                          : undefined
-                      }
                       className="touch-target absolute -bottom-1 -right-1 grid h-12 w-12 place-items-center rounded-2xl border bg-card text-primary shadow-lg transition-transform hover:scale-105 hover:bg-primary hover:text-primary-foreground sm:h-14 sm:w-14"
-                      style={isFlux ? { transform: "translateZ(28px)" } : undefined}
                     >
                       <Store className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
-                    </motion.a>
+                    </a>
                   </motion.div>
                 </div>
               </section>
@@ -812,7 +570,7 @@ export default function Home() {
                       ideas — all feeding the way the store runs today.
                     </p>
                   </div>
-                  <LearningSimulation theme={theme} />
+                  <LearningSimulation />
                 </div>
               </section>
 
@@ -838,8 +596,6 @@ export default function Home() {
                     whileHover={{ y: -3 }}
                     transition={{ type: "spring", stiffness: 260, damping: 20 }}
                     className="rounded-2xl border bg-muted/25 p-5 shadow-sm sm:p-6"
-                    onMouseEnter={() => isFlux && setCursorHover(true)}
-                    onMouseLeave={() => isFlux && setCursorHover(false)}
                   >
                     <div className="grid h-11 w-11 place-items-center rounded-xl border bg-card text-primary shadow-xs">
                       <Lightbulb className="h-5 w-5" aria-hidden="true" />
@@ -936,12 +692,7 @@ export default function Home() {
                   transition={{ duration: 0.5 }}
                   className="mt-6"
                 >
-                  <GalleryRing
-                    theme={theme}
-                    onHover={(h) => {
-                      if (isFlux) setCursorHover(h);
-                    }}
-                  />
+                  <GalleryRing />
                 </motion.div>
               </section>
 
@@ -998,8 +749,6 @@ export default function Home() {
                         className="mb-4 flex-1 sm:mb-6"
                       >
                         <Card
-                          onMouseEnter={() => isFlux && setCursorHover(true)}
-                          onMouseLeave={() => isFlux && setCursorHover(false)}
                           className={`rounded-2xl bg-muted/25 p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${
                             step.current
                               ? "border-[var(--accent)]/35 ring-1 ring-[var(--accent)]/15"
@@ -1059,12 +808,7 @@ export default function Home() {
                 tabIndex={-1}
                 className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
-                <GitHubProfile
-                  theme={theme}
-                  onHover={(h) => {
-                    if (isFlux) setCursorHover(h);
-                  }}
-                />
+                <GitHubProfile />
               </section>
 
               <Separator />
@@ -1098,8 +842,6 @@ export default function Home() {
                       transition={{ duration: 0.4, delay: idx * 0.05 }}
                     >
                       <Card
-                        onMouseEnter={() => isFlux && setCursorHover(true)}
-                        onMouseLeave={() => isFlux && setCursorHover(false)}
                         className="rounded-2xl bg-muted/25 p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-6"
                       >
                         <div className="flex gap-3 sm:gap-4">
@@ -1172,8 +914,6 @@ export default function Home() {
                       href={MAPS_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onMouseEnter={() => isFlux && setCursorHover(true)}
-                      onMouseLeave={() => isFlux && setCursorHover(false)}
                       className="touch-target inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                     >
                       <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1194,8 +934,6 @@ export default function Home() {
                       className="flex"
                     >
                       <Card
-                        onMouseEnter={() => isFlux && setCursorHover(true)}
-                        onMouseLeave={() => isFlux && setCursorHover(false)}
                         className="flex flex-1 flex-col justify-between rounded-2xl bg-muted/25 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                       >
                         <div>
@@ -1233,8 +971,6 @@ export default function Home() {
 
                 {/* Google Maps Listing & Directions Banner */}
                 <Card
-                  onMouseEnter={() => isFlux && setCursorHover(true)}
-                  onMouseLeave={() => isFlux && setCursorHover(false)}
                   className="mt-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
                 >
                   <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
@@ -1262,39 +998,20 @@ export default function Home() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                      {isFlux ? (
-                        <Magnetic>
-                          <a
-                            href={MAPS_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onMouseEnter={() => setCursorHover(true)}
-                            onMouseLeave={() => setCursorHover(false)}
-                            className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground shadow-lg shadow-violet-600/15 transition-colors hover:bg-primary/90 max-sm:w-full"
-                          >
-                            <Navigation className="h-4 w-4" aria-hidden="true" />
-                            View on Google Maps
-                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                          </a>
-                        </Magnetic>
-                      ) : (
-                        <a
-                          href={MAPS_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 max-sm:w-full"
-                        >
-                          <Navigation className="h-4 w-4" aria-hidden="true" />
-                          View on Google Maps
-                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                        </a>
-                      )}
+                      <a
+                        href={MAPS_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 max-sm:w-full"
+                      >
+                        <Navigation className="h-4 w-4" aria-hidden="true" />
+                        View on Google Maps
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
 
                       <button
                         type="button"
                         onClick={handleCopyAddress}
-                        onMouseEnter={() => isFlux && setCursorHover(true)}
-                        onMouseLeave={() => isFlux && setCursorHover(false)}
                         className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full border bg-muted/40 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted max-sm:w-full"
                       >
                         {copiedAddress ? (
@@ -1388,8 +1105,6 @@ export default function Home() {
                         </div>
                         <a
                           href={`mailto:${EMAIL}`}
-                          onMouseEnter={() => isFlux && setCursorHover(true)}
-                          onMouseLeave={() => isFlux && setCursorHover(false)}
                           className="mt-1 block break-all text-sm font-semibold hover:text-primary transition-colors"
                         >
                           {EMAIL}
@@ -1424,31 +1139,16 @@ export default function Home() {
                   </p>
 
                   <div className="mt-6 flex flex-wrap justify-center gap-3">
-                    {isFlux ? (
-                      <Magnetic>
-                        <a
-                          href={`mailto:${EMAIL}`}
-                          onMouseEnter={() => setCursorHover(true)}
-                          onMouseLeave={() => setCursorHover(false)}
-                          className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground shadow-lg shadow-violet-600/15 transition-colors hover:bg-primary/90 max-sm:w-full"
-                        >
-                          <Mail className="h-4 w-4" aria-hidden="true" /> Email Sayid
-                        </a>
-                      </Magnetic>
-                    ) : (
-                      <a
-                        href={`mailto:${EMAIL}`}
-                        className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 max-sm:w-full"
-                      >
-                        <Mail className="h-4 w-4" aria-hidden="true" /> Email Sayid
-                      </a>
-                    )}
+                    <a
+                      href={`mailto:${EMAIL}`}
+                      className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 max-sm:w-full"
+                    >
+                      <Mail className="h-4 w-4" aria-hidden="true" /> Email Sayid
+                    </a>
 
                     <button
                       type="button"
                       onClick={handleCopyEmail}
-                      onMouseEnter={() => isFlux && setCursorHover(true)}
-                      onMouseLeave={() => isFlux && setCursorHover(false)}
                       className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full border bg-card px-5 py-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted max-sm:w-full"
                     >
                       {copiedEmail ? (
@@ -1503,8 +1203,6 @@ export default function Home() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="Facebook"
-                    onMouseEnter={() => isFlux && setCursorHover(true)}
-                    onMouseLeave={() => isFlux && setCursorHover(false)}
                     className="touch-target grid h-10 w-10 place-items-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur transition-colors hover:bg-white hover:text-black"
                   >
                     <svg
@@ -1522,8 +1220,6 @@ export default function Home() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="X (Twitter)"
-                    onMouseEnter={() => isFlux && setCursorHover(true)}
-                    onMouseLeave={() => isFlux && setCursorHover(false)}
                     className="touch-target grid h-10 w-10 place-items-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur transition-colors hover:bg-white hover:text-black"
                   >
                     <svg
@@ -1541,8 +1237,6 @@ export default function Home() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="GitHub"
-                    onMouseEnter={() => isFlux && setCursorHover(true)}
-                    onMouseLeave={() => isFlux && setCursorHover(false)}
                     className="touch-target grid h-10 w-10 place-items-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur transition-colors hover:bg-white hover:text-black"
                   >
                     <svg
@@ -1558,8 +1252,6 @@ export default function Home() {
                   <a
                     href={`mailto:${EMAIL}`}
                     aria-label="Email"
-                    onMouseEnter={() => isFlux && setCursorHover(true)}
-                    onMouseLeave={() => isFlux && setCursorHover(false)}
                     className="touch-target grid h-10 w-10 place-items-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur transition-colors hover:bg-white hover:text-black"
                   >
                     <Mail className="h-4 w-4" aria-hidden="true" />
@@ -1651,8 +1343,6 @@ export default function Home() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
               onClick={scrollTop}
-              onMouseEnter={() => isFlux && setCursorHover(true)}
-              onMouseLeave={() => isFlux && setCursorHover(false)}
               className="touch-target fixed z-40 grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-colors hover:bg-primary/90"
               style={{
                 bottom: "max(1.25rem, env(safe-area-inset-bottom))",

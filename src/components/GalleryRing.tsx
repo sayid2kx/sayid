@@ -28,53 +28,15 @@ export const galleryItems: GalleryItem[] = [
   { src: "/assets/sayid7.jpg", label: "Work-Life Balance", objectPosition: "50% 50%" },
 ];
 
-export const galleryCaptions: Record<string, string[]> = {
-  garden: [
-    "Everyday Presence",
-    "Focused And Grounded",
-    "Simple Moments",
-    "Personal Style",
-    "Life Outside Work",
-    "Local Roots",
-    "Work-Life Balance",
-  ],
-  flux: [
-    "Presence — 01",
-    "Focus — 02",
-    "Light — 03",
-    "Detail — 04",
-    "Off Hours — 05",
-    "Rooted — 06",
-    "Equilibrium — 07",
-  ],
-  cupertino: [
-    "Candid Frame",
-    "Studio Focus",
-    "Natural Light",
-    "Minimal Edit",
-    "Off Duty",
-    "Field View",
-    "Even Balance",
-  ],
-  paper: [
-    "Morning Light",
-    "Quiet Hours",
-    "Soft Day",
-    "Woven Threads",
-    "Unhurried Life",
-    "Village Hearth",
-    "Gentle Equilibrium",
-  ],
-  studio: [
-    "01 — PRESENCE",
-    "02 — FOCUS",
-    "03 — STILL",
-    "04 — FORM",
-    "05 — LIFE",
-    "06 — TERRAIN",
-    "07 — EQUILIBRIUM",
-  ],
-};
+export const galleryCaptions: string[] = [
+  "01 — PRESENCE",
+  "02 — FOCUS",
+  "03 — STILL",
+  "04 — FORM",
+  "05 — LIFE",
+  "06 — TERRAIN",
+  "07 — EQUILIBRIUM",
+];
 
 function shortestDeltaAngle(currentAngle: number, targetAngle: number) {
   let diff = ((targetAngle - currentAngle) % 360 + 540) % 360 - 180;
@@ -82,13 +44,7 @@ function shortestDeltaAngle(currentAngle: number, targetAngle: number) {
   return diff;
 }
 
-export function GalleryRing({
-  theme,
-  onHover,
-}: {
-  theme: string;
-  onHover?: (hovering: boolean) => void;
-}) {
+export function GalleryRing() {
   const [activeFrame, setActiveFrame] = useState(0);
   const [autoPaused, setAutoPaused] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -100,7 +56,7 @@ export function GalleryRing({
   const autoPausedRef = useRef(false);
   const lightboxSwipeX = useRef<number | null>(null);
 
-  const captions = galleryCaptions[theme] ?? galleryCaptions.garden;
+  const captions = galleryCaptions;
   const total = galleryItems.length;
   const stepDeg = 360 / total;
   const RING_SPEED = 9.5; // degrees/sec
@@ -234,7 +190,7 @@ export function GalleryRing({
       io.disconnect();
       window.removeEventListener("resize", onResize);
     };
-  }, [theme, lightboxIndex, layoutRing, paintRing]);
+  }, [lightboxIndex, layoutRing, paintRing]);
 
   const goToFrame = useCallback(
     (idx: number, announce = true) => {
@@ -396,8 +352,6 @@ export function GalleryRing({
                   type="button"
                   whileHover={{ y: -5 }}
                   onFocus={() => goToFrame(i, false)}
-                  onHoverStart={() => onHover?.(true)}
-                  onHoverEnd={() => onHover?.(false)}
                   onClick={onRingCardClick(i)}
                   aria-label={`Open full preview of frame ${i + 1}: ${caption}`}
                   className="group relative block h-full w-full overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-shadow hover:shadow-xl"
@@ -438,8 +392,6 @@ export function GalleryRing({
         type="button"
         onClick={() => setAutoPaused((p) => !p)}
         onPointerDown={(e) => e.stopPropagation()}
-        onMouseEnter={() => onHover?.(true)}
-        onMouseLeave={() => onHover?.(false)}
         aria-label={
           autoPaused ? "Resume automatic gallery spin" : "Pause automatic gallery spin"
         }
@@ -457,8 +409,6 @@ export function GalleryRing({
         <button
           type="button"
           onClick={() => stepRing(-1)}
-          onMouseEnter={() => onHover?.(true)}
-          onMouseLeave={() => onHover?.(false)}
           aria-label="Previous frame"
           className="touch-target grid h-10 w-10 shrink-0 place-items-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary"
         >
@@ -497,8 +447,6 @@ export function GalleryRing({
         <button
           type="button"
           onClick={() => stepRing(1)}
-          onMouseEnter={() => onHover?.(true)}
-          onMouseLeave={() => onHover?.(false)}
           aria-label="Next frame"
           className="touch-target grid h-10 w-10 shrink-0 place-items-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary"
         >

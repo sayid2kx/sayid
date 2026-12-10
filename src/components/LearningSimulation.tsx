@@ -3,53 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Play, Square } from "lucide-react";
 
-type ThemeId = "garden" | "cupertino" | "paper" | "studio" | "flux";
-
-const palette: Record<
-  ThemeId,
-  {
-    accent: string;
-    steel: string;
-    grid: string;
-    headStroke: string;
-    shoulder: string;
-  }
-> = {
-  garden: {
-    accent: "#2d6a4f",
-    steel: "#40916c",
-    grid: "rgba(45,106,79,0.10)",
-    headStroke: "#2d6a4f",
-    shoulder: "rgba(31,59,47,0.52)",
-  },
-  cupertino: {
-    accent: "#0066cc",
-    steel: "#424245",
-    grid: "rgba(0,102,204,0.08)",
-    headStroke: "#0066cc",
-    shoulder: "rgba(29,29,31,0.44)",
-  },
-  paper: {
-    accent: "#b2492a",
-    steel: "#595146",
-    grid: "rgba(178,73,42,0.08)",
-    headStroke: "#b2492a",
-    shoulder: "rgba(26,26,26,0.46)",
-  },
-  studio: {
-    accent: "#000000",
-    steel: "#52525b",
-    grid: "rgba(0,0,0,0.07)",
-    headStroke: "#000000",
-    shoulder: "rgba(0,0,0,0.42)",
-  },
-  flux: {
-    accent: "#6d28d9",
-    steel: "#0e7490",
-    grid: "rgba(109,40,217,0.09)",
-    headStroke: "#6d28d9",
-    shoulder: "rgba(91,33,182,0.42)",
-  },
+const palette = {
+  accent: "#000000",
+  steel: "#52525b",
+  grid: "rgba(0,0,0,0.07)",
+  headStroke: "#000000",
+  shoulder: "rgba(0,0,0,0.42)",
 };
 
 type SourceKind = "book" | "code" | "tools" | "idea";
@@ -61,13 +20,8 @@ const SOURCE_DETAILS: Record<SourceKind, { title: string; subtitle: string }> = 
   idea: { title: "Ideas", subtitle: "Business Operations" },
 };
 
-export function LearningSimulation({ theme }: { theme: string }) {
-  const t = (
-    ["garden", "flux", "cupertino", "paper", "studio"].includes(theme)
-      ? theme
-      : "garden"
-  ) as ThemeId;
-  const cfg = palette[t];
+export function LearningSimulation() {
+  const cfg = palette;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const cfgRef = useRef(cfg);
@@ -318,7 +272,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
       fill.addColorStop(0.55, "rgba(255,255,255,0.08)");
       fill.addColorStop(1, "rgba(255,255,255,0)");
       ctx.save();
-      ctx.globalAlpha = t === "flux" || t === "garden" ? 0.42 : 0.26;
+      ctx.globalAlpha = 0.26;
       ctx.fillStyle = fill;
       ctx.beginPath();
       ctx.arc(cx, cy, r * 0.98, 0, Math.PI * 2);
@@ -375,7 +329,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = t === "studio" ? "#ffffff" : "rgba(255,255,255,0.94)";
+      ctx.fillStyle = "#ffffff";
       ctx.strokeStyle = isFocused ? color + "AA" : color + "55";
       ctx.lineWidth = isFocused ? 1.8 : 1.2;
       ctx.shadowColor = isFocused ? color + "28" : "rgba(0,0,0,0.08)";
@@ -606,9 +560,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
           ? 0.5
           : isDimmed
             ? 0.07
-            : t === "flux"
-              ? 0.26
-              : 0.22;
+            : 0.22;
         ctx.lineWidth = isFocused ? 1.6 : 1;
         ctx.setLineDash([3, 5]);
         ctx.lineDashOffset = -clock * 22;
@@ -829,7 +781,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
       canvas.removeEventListener("pointerleave", onPointerLeave);
       canvas.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [t, paused]);
+  }, [paused]);
 
   const activeKind = previewKind ?? pinnedKind;
 
