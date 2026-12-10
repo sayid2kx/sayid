@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
+import { Play, Square } from "lucide-react";
 
 type ThemeId = "garden" | "cupertino" | "paper" | "studio" | "flux";
 
@@ -52,10 +52,9 @@ const palette: Record<
   },
 };
 
-const SOURCE_DETAILS: Record<
-  "book" | "code" | "tools" | "idea",
-  { title: string; subtitle: string }
-> = {
+type SourceKind = "book" | "code" | "tools" | "idea";
+
+const SOURCE_DETAILS: Record<SourceKind, { title: string; subtitle: string }> = {
   book: { title: "Study", subtitle: "CS Foundations" },
   code: { title: "Code", subtitle: "Full-Stack Web" },
   tools: { title: "Tools", subtitle: "Machinery & Hardware" },
@@ -74,12 +73,16 @@ export function LearningSimulation({ theme }: { theme: string }) {
   const cfgRef = useRef(cfg);
 
   const [paused, setPaused] = useState(false);
-  const [hoveredKind, setHoveredKind] = useState<
-    "book" | "code" | "tools" | "idea" | null
-  >(null);
+  // Preview = transient hover/focus; pinned = toggled by click/tap and persists.
+  // The canvas highlights (preview ?? pinned) so touch/keyboard users keep feedback.
+  const [previewKind, setPreviewKind] = useState<SourceKind | null>(null);
+  const [pinnedKind, setPinnedKind] = useState<SourceKind | null>(null);
   const pausedRef = useRef(false);
-  const hoveredKindRef = useRef<"book" | "code" | "tools" | "idea" | null>(null);
-  const triggerPulseRef = useRef<((kind?: "book" | "code" | "tools" | "idea") => void) | null>(null);
+  const previewRef = useRef<SourceKind | null>(null);
+  const pinnedRef = useRef<SourceKind | null>(null);
+  const activeRef = useRef<SourceKind | null>(null);
+  const triggerPulseRef = useRef<((kind?: SourceKind) => void) | null>(null);
+  const repaintRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     cfgRef.current = cfg;
@@ -103,6 +106,13 @@ export function LearningSimulation({ theme }: { theme: string }) {
     pausedRef.current = paused;
   }, [paused]);
 
+  // Keep canvas refs in sync when focus comes from the legend chips
+  useEffect(() => {
+    previewRef.current = previewKind;
+    pinnedRef.current = pinnedKind;
+    activeRef.current = previewKind ?? pinnedKind;
+  }, [previewKind, pinnedKind]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
@@ -124,7 +134,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
     type Source = {
       x: number;
       y: number;
-      kind: "book" | "code" | "tools" | "idea";
+      kind: SourceKind;
       color: string;
       target: { x: number; y: number };
       mid: { x: number; y: number };
@@ -163,7 +173,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
       const insetX = isTiny ? 0.2 : isNarrow ? 0.18 : 0.16;
       const insetTop = isNarrow ? 0.24 : 0.22;
       const insetBottom = isNarrow ? 0.76 : 0.74;
-      const plateR = Math.min(W, H) * (isNarrow ? 0.05 : 0.044);
+      const plateR = Math.min(W, H) * (isNarrow ? 0.058 : 0.052);
 
       const raw: {
         x: number;
@@ -337,14 +347,26 @@ export function LearningSimulation({ theme }: { theme: string }) {
       ctx.arc(cx, cy - r * 0.72, 1.3, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+
+      // Label the hub so the diagram reads without the surrounding copy
+      const labelSize = Math.max(9, Math.min(11, Math.round(Math.min(W, H) * 0.026)));
+      ctx.save();
+      ctx.font = `600 ${labelSize}px var(--font-jetbrains), monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = p.headStroke;
+      ctx.globalAlpha = pausedRef.current ? 0.6 : 0.75;
+      ctx.fillText("DAILY PRACTICE", cx, cy + r + 10);
+      ctx.restore();
     }
 
-    function drawSourceIcon(s: Source, isFocused: boolean) {
+    function drawSourceIcon(s: Source, isFocused: boolean, isDimmed: boolean) {
       if (!ctx) return;
       const { x, y, kind, color, plateR } = s;
       const isNarrow = W < 420;
-      const sz = Math.min(W, H) * (isNarrow ? 0.032 : 0.028);
+      const sz = Math.min(W, H) * (isNarrow ? 0.038 : 0.033);
       const scale = isFocused ? 1.12 : 1;
+      const alpha = isDimmed ? 0.5 : 1;
 
       ctx.save();
       ctx.translate(x, y);
@@ -352,9 +374,10 @@ export function LearningSimulation({ theme }: { theme: string }) {
       ctx.translate(-x, -y);
 
       ctx.save();
+      ctx.globalAlpha = alpha;
       ctx.fillStyle = t === "studio" ? "#ffffff" : "rgba(255,255,255,0.94)";
-      ctx.strokeStyle = isFocused ? color + "88" : color + "38";
-      ctx.lineWidth = isFocused ? 1.5 : 1;
+      ctx.strokeStyle = isFocused ? color + "AA" : color + "55";
+      ctx.lineWidth = isFocused ? 1.8 : 1.2;
       ctx.shadowColor = isFocused ? color + "28" : "rgba(0,0,0,0.08)";
       ctx.shadowBlur = isFocused ? 14 : 8;
       ctx.shadowOffsetY = 2;
@@ -385,10 +408,10 @@ export function LearningSimulation({ theme }: { theme: string }) {
       ctx.save();
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
-      ctx.lineWidth = 1.45;
+      ctx.lineWidth = 1.6;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.globalAlpha = 0.96;
+      ctx.globalAlpha = alpha * 0.96;
 
       if (kind === "book") {
         ctx.beginPath();
@@ -415,7 +438,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
         ctx.moveTo(x, y - sz * 0.6);
         ctx.lineTo(x, y + sz * 0.58);
         ctx.stroke();
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = alpha * 0.55;
         ctx.lineWidth = 0.95;
         ctx.beginPath();
         ctx.moveTo(x - sz * 0.95, y - sz * 0.15);
@@ -455,7 +478,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
         ctx.moveTo(x - sz * 0.26, y + sz * 0.74);
         ctx.lineTo(x + sz * 0.26, y + sz * 0.74);
         ctx.stroke();
-        ctx.globalAlpha = 0.75;
+        ctx.globalAlpha = alpha * 0.75;
         ctx.lineWidth = 1.05;
         ctx.beginPath();
         ctx.moveTo(x - sz * 0.18, y - sz * 0.42);
@@ -463,13 +486,38 @@ export function LearningSimulation({ theme }: { theme: string }) {
         ctx.moveTo(x + sz * 0.18, y - sz * 0.42);
         ctx.lineTo(x + sz * 0.18, y + sz * 0.06);
         ctx.stroke();
-        ctx.globalAlpha = 0.45;
+        ctx.globalAlpha = alpha * 0.45;
         ctx.beginPath();
         ctx.moveTo(x, y - sz * 1.05);
         ctx.lineTo(x, y - sz * 0.88);
         ctx.stroke();
       }
       ctx.restore();
+      ctx.restore();
+    }
+
+    // Always-visible node label next to its plate (outward on wide layouts, below on narrow)
+    function drawSourceLabel(s: Source, isFocused: boolean, isDimmed: boolean) {
+      if (!ctx || !head) return;
+      const { x, y, plateR } = s;
+      const isNarrow = W < 420;
+      const size = Math.max(10, Math.min(13, Math.round(Math.min(W, H) * 0.032)));
+      ctx.save();
+      ctx.font = `${isFocused ? 700 : 600} ${size}px var(--font-inter), system-ui, sans-serif`;
+      ctx.fillStyle = s.color;
+      ctx.globalAlpha = isFocused ? 1 : isDimmed ? 0.45 : 0.82;
+      ctx.textBaseline = "middle";
+      const label = SOURCE_DETAILS[s.kind].title;
+      if (isNarrow) {
+        ctx.textAlign = "center";
+        ctx.fillText(label, x, y + plateR + size * 0.9);
+      } else if (x < head.cx) {
+        ctx.textAlign = "right";
+        ctx.fillText(label, x - plateR - 10, y);
+      } else {
+        ctx.textAlign = "left";
+        ctx.fillText(label, x + plateR + 10, y);
+      }
       ctx.restore();
     }
 
@@ -544,16 +592,24 @@ export function LearningSimulation({ theme }: { theme: string }) {
       ctx.clearRect(0, 0, W, H);
       drawGrid();
 
+      const activeKind = activeRef.current;
       for (const s of sources) {
-        const isFocused = hoveredKindRef.current === s.kind;
+        const isFocused = activeKind === s.kind;
+        const isDimmed = activeKind !== null && !isFocused;
         const wob = Math.sin(clock * 0.9 + s.x * 0.01) * 3;
         const mx = s.mid.x + wob;
         const my = s.mid.y - wob * 0.5;
 
         ctx.save();
         ctx.strokeStyle = s.color;
-        ctx.globalAlpha = isFocused ? 0.36 : t === "flux" ? 0.22 : 0.18;
-        ctx.lineWidth = isFocused ? 1.4 : 1;
+        ctx.globalAlpha = isFocused
+          ? 0.5
+          : isDimmed
+            ? 0.07
+            : t === "flux"
+              ? 0.26
+              : 0.22;
+        ctx.lineWidth = isFocused ? 1.6 : 1;
         ctx.setLineDash([3, 5]);
         ctx.lineDashOffset = -clock * 22;
         ctx.beginPath();
@@ -561,7 +617,7 @@ export function LearningSimulation({ theme }: { theme: string }) {
         ctx.quadraticCurveTo(mx, my, s.target.x, s.target.y);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.globalAlpha = isFocused ? 0.16 : 0.08;
+        ctx.globalAlpha = isFocused ? 0.2 : isDimmed ? 0.04 : 0.1;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(s.x, s.y);
@@ -583,7 +639,12 @@ export function LearningSimulation({ theme }: { theme: string }) {
           const pos = quadPoint({ x: s.x, y: s.y }, pm, s.target, p.t);
           const tan = quadTangent({ x: s.x, y: s.y }, pm, s.target, p.t);
           const a = p.t < 0.08 ? p.t / 0.08 : p.t > 0.88 ? (1 - p.t) / 0.12 : 1;
-          drawParticle(pos, tan, s.color, Math.max(0, Math.min(1, a)));
+          drawParticle(
+            pos,
+            tan,
+            s.color,
+            Math.max(0, Math.min(1, a)) * (isDimmed ? 0.35 : 1)
+          );
         }
       }
 
@@ -591,7 +652,10 @@ export function LearningSimulation({ theme }: { theme: string }) {
       drawHead(clock);
 
       for (const s of sources) {
-        drawSourceIcon(s, hoveredKindRef.current === s.kind);
+        const isFocused = activeKind === s.kind;
+        const isDimmed = activeKind !== null && !isFocused;
+        drawSourceIcon(s, isFocused, isDimmed);
+        drawSourceLabel(s, isFocused, isDimmed);
       }
 
       if (!pausedRef.current) {
@@ -646,6 +710,8 @@ export function LearningSimulation({ theme }: { theme: string }) {
       }
     }
 
+    repaintRef.current = () => renderScene(0);
+
     triggerPulseRef.current = (kind) => {
       const targetSource = kind ? sources.find((s) => s.kind === kind) : undefined;
       if (targetSource) {
@@ -668,38 +734,46 @@ export function LearningSimulation({ theme }: { theme: string }) {
       renderScene(0);
     };
 
-    const onPointerMove = (e: PointerEvent) => {
+    const pickKind = (clientX: number, clientY: number): SourceKind | null => {
       const rect = canvas.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
-      let match: Source["kind"] | null = null;
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
       for (const s of sources) {
-        const hitR = Math.max(s.plateR * 1.45, 26);
-        if (Math.hypot(px - s.x, py - s.y) <= hitR) {
-          match = s.kind;
-          break;
-        }
+        const hitR = Math.max(s.plateR * 1.6, 30);
+        if (Math.hypot(px - s.x, py - s.y) <= hitR) return s.kind;
       }
-      if (hoveredKindRef.current !== match) {
-        hoveredKindRef.current = match;
-        setHoveredKind(match);
+      return null;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const match = pickKind(e.clientX, e.clientY);
+      if (previewRef.current !== match) {
+        previewRef.current = match;
+        activeRef.current = match ?? pinnedRef.current;
+        setPreviewKind(match);
         if (!shouldAnimate()) renderScene(0);
       }
     };
 
     const onPointerLeave = () => {
-      if (hoveredKindRef.current !== null) {
-        hoveredKindRef.current = null;
-        setHoveredKind(null);
+      if (previewRef.current !== null) {
+        previewRef.current = null;
+        activeRef.current = pinnedRef.current;
+        setPreviewKind(null);
         if (!shouldAnimate()) renderScene(0);
       }
     };
 
+    // Tap/click pins (or unpins) the node so the highlight persists after the pointer leaves
     const onPointerDown = (e: PointerEvent) => {
-      onPointerMove(e);
-      if (hoveredKindRef.current) {
-        triggerPulseRef.current?.(hoveredKindRef.current);
-      }
+      const match = pickKind(e.clientX, e.clientY);
+      if (!match) return;
+      const next = pinnedRef.current === match ? null : match;
+      pinnedRef.current = next;
+      activeRef.current = previewRef.current ?? next;
+      setPinnedKind(next);
+      if (next) triggerPulseRef.current?.(next);
+      else renderScene(0);
     };
 
     canvas.addEventListener("pointermove", onPointerMove);
@@ -743,6 +817,8 @@ export function LearningSimulation({ theme }: { theme: string }) {
 
     return () => {
       running = false;
+      repaintRef.current = null;
+      triggerPulseRef.current = null;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
@@ -755,13 +831,13 @@ export function LearningSimulation({ theme }: { theme: string }) {
     };
   }, [t, paused]);
 
-  const activeInfo = hoveredKind ? SOURCE_DETAILS[hoveredKind] : null;
+  const activeKind = previewKind ?? pinnedKind;
 
   return (
     <div className="mx-auto w-full">
       <div
         ref={wrapRef}
-        className="relative mx-auto w-full overflow-hidden rounded-[18px] border bg-card shadow-sm sm:rounded-[22px] aspect-[1.15/1] sm:aspect-[1.52/1]"
+        className="relative mx-auto w-full overflow-hidden rounded-[18px] border bg-card shadow-sm sm:rounded-[22px] aspect-[0.95/1] sm:aspect-[1.52/1]"
         style={{
           minHeight: 220,
           maxHeight: 420,
@@ -776,35 +852,30 @@ export function LearningSimulation({ theme }: { theme: string }) {
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className={`absolute inset-0 h-full w-full ${hoveredKind ? "cursor-pointer" : "cursor-default"}`}
+          className={`absolute inset-0 h-full w-full [touch-action:pan-y] ${activeKind ? "cursor-pointer" : "cursor-default"}`}
           style={{ display: "block" }}
         />
 
-        {/* WCAG 2.2.2 Pause / Play control for continuous animation */}
+        {/* Stop/Play toggle for the continuous animation (inside the box, top-right) */}
         <button
           type="button"
           onClick={() => setPaused((p) => !p)}
-          aria-label={paused ? "Play simulation animation" : "Pause simulation animation"}
-          className="touch-target absolute top-3 right-3 z-10 grid h-8 w-8 place-items-center rounded-full border bg-card/90 text-foreground shadow-sm backdrop-blur transition-colors hover:bg-muted"
+          aria-pressed={paused}
+          aria-label={paused ? "Play simulation animation" : "Stop simulation animation"}
+          className="touch-target absolute top-3 right-3 z-10 inline-flex min-h-10 items-center gap-1.5 rounded-full border bg-card/90 px-3.5 py-1.5 text-xs font-medium text-foreground shadow-sm backdrop-blur transition-colors hover:bg-muted"
         >
           {paused ? (
-            <Play className="h-3.5 w-3.5 translate-x-[0.5px]" aria-hidden="true" />
+            <>
+              <Play className="h-3.5 w-3.5 translate-x-[0.5px]" aria-hidden="true" />
+              Play
+            </>
           ) : (
-            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+            <>
+              <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+              Stop
+            </>
           )}
         </button>
-
-        {/* On-demand hover/tap detail badge — hidden at rest */}
-        {activeInfo && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border bg-card/95 px-3 py-1 text-xs shadow-md backdrop-blur animate-in fade-in-0 zoom-in-95 duration-150"
-          >
-            <span className="font-semibold text-foreground">{activeInfo.title}</span>
-            <span className="text-muted-foreground">· {activeInfo.subtitle}</span>
-          </div>
-        )}
       </div>
     </div>
   );

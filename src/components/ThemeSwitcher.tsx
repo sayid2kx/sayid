@@ -109,7 +109,7 @@ export function ThemeSwitcher({
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Change theme (current: ${active.label})`}
-        className="touch-target inline-flex h-9 items-center gap-2 rounded-full border bg-card/90 px-3 text-xs font-medium text-foreground shadow-sm backdrop-blur transition-colors hover:bg-muted"
+        className="touch-target inline-flex min-h-10 items-center gap-2 rounded-full border bg-card/90 px-3.5 text-xs font-medium text-foreground shadow-sm backdrop-blur transition-colors hover:bg-muted"
       >
         <Palette className="h-3.5 w-3.5 text-muted-foreground sm:hidden" aria-hidden="true" />
         <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${active.dot}`} aria-hidden="true" />
@@ -151,7 +151,7 @@ export function ThemeSwitcher({
                   onKeyDown={(e) => handleMenuKeyDown(e, idx)}
                   onMouseEnter={() => onHover?.(true)}
                   onMouseLeave={() => onHover?.(false)}
-                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                  className={`flex w-full min-h-11 items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition-colors ${
                     selected
                       ? "bg-primary text-primary-foreground"
                       : "hover:bg-muted text-foreground"

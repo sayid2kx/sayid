@@ -333,7 +333,6 @@ export function GalleryRing({
     setLightboxIndex(index);
   };
 
-  const activeCaption = captions[activeFrame] ?? galleryItems[activeFrame]?.label;
   const lightboxItem =
     lightboxIndex !== null ? galleryItems[lightboxIndex] : null;
   const lightboxCaption =
@@ -411,7 +410,7 @@ export function GalleryRing({
                     style={{ objectPosition: item.objectPosition ?? "50% 50%" }}
                   />
                   {/* frame number */}
-                  <span className="tabular-nums absolute left-3 top-3 grid h-7 w-7 place-items-center rounded-full bg-foreground text-background font-mono text-[10px] font-bold shadow-md">
+                  <span className="tabular-nums absolute left-3 top-3 grid h-7 w-7 place-items-center rounded-full border border-white/25 bg-black/45 font-mono text-[10px] font-bold text-white shadow-md backdrop-blur-sm">
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   {/* subtle expand indicator */}
@@ -421,23 +420,10 @@ export function GalleryRing({
                   >
                     <Expand className="h-3.5 w-3.5" />
                   </span>
-                  {/* caption bar */}
-                  <span
-                    className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 px-3 py-2.5 backdrop-blur-md"
-                    style={{
-                      background: "var(--gallery-caption-bg)",
-                      color: "var(--gallery-caption-fg)",
-                      borderTop: "1px solid var(--gallery-caption-border)",
-                    }}
-                  >
-                    <span className="font-mono text-[11px] font-semibold tracking-wider uppercase truncate">
+                  {/* caption over a soft photo gradient */}
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/40 to-transparent px-3 pt-8 pb-2.5 text-white">
+                    <span className="block truncate font-mono text-[11px] font-semibold tracking-wider uppercase">
                       {caption}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white/95 text-black text-[11px] font-bold opacity-80 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100"
-                    >
-                      ↗
                     </span>
                   </span>
                 </motion.button>
@@ -447,61 +433,39 @@ export function GalleryRing({
         </div>
       </div>
 
-      {/* Unified accessible control bar (mobile + desktop) */}
-      <div className="mt-4 flex flex-col items-center gap-3">
-        <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border bg-card/90 px-2.5 py-1.5 shadow-sm">
-          <button
-            type="button"
-            onClick={() => stepRing(-1)}
-            onMouseEnter={() => onHover?.(true)}
-            onMouseLeave={() => onHover?.(false)}
-            aria-label="Previous frame"
-            className="touch-target grid h-8 w-8 place-items-center rounded-full border bg-background text-foreground transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
+      {/* Pause/play for the auto-rotation, inside the stage top-right */}
+      <button
+        type="button"
+        onClick={() => setAutoPaused((p) => !p)}
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseEnter={() => onHover?.(true)}
+        onMouseLeave={() => onHover?.(false)}
+        aria-label={
+          autoPaused ? "Resume automatic gallery spin" : "Pause automatic gallery spin"
+        }
+        className="touch-target absolute top-3 right-3 z-20 grid h-10 w-10 place-items-center rounded-full border bg-card/90 text-foreground shadow-sm backdrop-blur transition-colors hover:bg-muted"
+      >
+        {autoPaused ? (
+          <Play className="h-3.5 w-3.5 translate-x-[0.5px]" aria-hidden="true" />
+        ) : (
+          <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
+      </button>
 
-          <button
-            type="button"
-            onClick={() => setAutoPaused((p) => !p)}
-            onMouseEnter={() => onHover?.(true)}
-            onMouseLeave={() => onHover?.(false)}
-            aria-label={
-              autoPaused ? "Resume automatic gallery spin" : "Pause automatic gallery spin"
-            }
-            className="touch-target grid h-8 w-8 place-items-center rounded-full border bg-background text-foreground transition-colors hover:bg-muted"
-          >
-            {autoPaused ? (
-              <Play className="h-3.5 w-3.5 translate-x-[0.5px]" aria-hidden="true" />
-            ) : (
-              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-          </button>
+      {/* Prev / dots / next row */}
+      <div className="mt-4 flex items-center justify-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={() => stepRing(-1)}
+          onMouseEnter={() => onHover?.(true)}
+          onMouseLeave={() => onHover?.(false)}
+          aria-label="Previous frame"
+          className="touch-target grid h-10 w-10 shrink-0 place-items-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
 
-          <div className="flex items-center gap-2.5 px-2 font-mono text-xs">
-            <span className="tabular-nums font-semibold text-foreground">
-              {String(activeFrame + 1).padStart(2, "0")} /{" "}
-              {String(total).padStart(2, "0")}
-            </span>
-            <span className="h-3 w-px bg-border" aria-hidden="true" />
-            <span className="max-w-[20ch] truncate uppercase tracking-wider text-muted-foreground sm:max-w-[30ch]">
-              {activeCaption}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => stepRing(1)}
-            onMouseEnter={() => onHover?.(true)}
-            onMouseLeave={() => onHover?.(false)}
-            aria-label="Next frame"
-            className="touch-target grid h-8 w-8 place-items-center rounded-full border bg-background text-foreground transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Direct slide markers — non-overlapping accessible targets, width + color indicate active */}
+        {/* Direct slide markers — width + color indicate the active frame */}
         <nav aria-label="Choose gallery frame" className="flex items-center gap-0.5">
           {galleryItems.map((item, i) => {
             const isActive = activeFrame === i;
@@ -513,7 +477,7 @@ export function GalleryRing({
                 onClick={() => goToFrame(i, true)}
                 aria-label={`Frame ${i + 1}: ${caption}`}
                 aria-current={isActive ? "true" : undefined}
-                className={`group grid min-h-8 place-items-center rounded-full px-1 transition-all duration-300 ${
+                className={`group grid min-h-10 place-items-center rounded-full px-1 transition-all duration-300 ${
                   isActive ? "min-w-10" : "min-w-7"
                 }`}
               >
@@ -529,6 +493,17 @@ export function GalleryRing({
             );
           })}
         </nav>
+
+        <button
+          type="button"
+          onClick={() => stepRing(1)}
+          onMouseEnter={() => onHover?.(true)}
+          onMouseLeave={() => onHover?.(false)}
+          aria-label="Next frame"
+          className="touch-target grid h-10 w-10 shrink-0 place-items-center rounded-full border bg-card text-foreground shadow-sm transition-colors hover:bg-primary hover:text-primary-foreground hover:border-primary"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
 
       {/* Rich Lightbox Modal with Prev/Next, Keyboard, Swipe & Caption */}
@@ -567,29 +542,7 @@ export function GalleryRing({
                 }
               }}
             >
-              {/* Top control strip inside safe bounds */}
-              <div className="flex w-full items-center justify-between gap-4 rounded-full border border-white/15 bg-black/75 px-4 py-2 text-white shadow-xl backdrop-blur-md">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="tabular-nums font-mono text-xs font-semibold text-white/80">
-                    {String(lightboxIndex + 1).padStart(2, "0")} /{" "}
-                    {String(total).padStart(2, "0")}
-                  </span>
-                  <span className="h-3 w-px bg-white/20" aria-hidden="true" />
-                  <span className="truncate text-sm font-medium">
-                    {lightboxCaption}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setLightboxIndex(null)}
-                  className="touch-target grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-white transition-colors hover:bg-white hover:text-black"
-                  aria-label="Close photo preview"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              {/* Image stage with prev/next buttons */}
+              {/* Image stage with prev/next/close buttons */}
               <div className="relative flex items-center justify-center">
                 <button
                   type="button"
@@ -620,6 +573,27 @@ export function GalleryRing({
                 >
                   <ChevronRight className="h-5 w-5" aria-hidden="true" />
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setLightboxIndex(null)}
+                  aria-label="Close photo preview"
+                  className="touch-target absolute top-2 right-2 z-10 grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/65 text-white shadow-lg backdrop-blur transition-colors hover:bg-white hover:text-black"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              {/* Counter + caption below the photo */}
+              <div className="flex min-w-0 max-w-full items-center gap-2.5 text-white">
+                <span className="tabular-nums font-mono text-xs font-semibold text-white/80">
+                  {String(lightboxIndex + 1).padStart(2, "0")} /{" "}
+                  {String(total).padStart(2, "0")}
+                </span>
+                <span className="h-3 w-px shrink-0 bg-white/25" aria-hidden="true" />
+                <span className="truncate text-sm font-medium">
+                  {lightboxCaption}
+                </span>
               </div>
             </div>
           )}

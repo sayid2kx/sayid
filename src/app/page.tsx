@@ -463,7 +463,7 @@ export default function Home() {
                   <li key={l.href}>
                     <a
                       href={l.href}
-                      aria-current={isActive ? "true" : undefined}
+                      aria-current={isActive ? "location" : undefined}
                       onMouseEnter={() => isFlux && setCursorHover(true)}
                       onMouseLeave={() => isFlux && setCursorHover(false)}
                       className={`inline-flex items-center rounded-full px-2.5 py-1.5 font-mono text-[11px] font-semibold tracking-[0.11em] uppercase transition-colors lg:px-3 ${
@@ -501,7 +501,7 @@ export default function Home() {
                 >
                   <Menu className="h-4 w-4" aria-hidden="true" />
                 </SheetTrigger>
-                <SheetContent side="right" className="w-[85vw] max-w-[310px] bg-card">
+                <SheetContent side="right" className="w-[85vw] max-w-[310px] overflow-y-auto overscroll-contain bg-card">
                   <SheetHeader className="pb-2">
                     <SheetTitle className="font-mono text-xs font-semibold tracking-widest uppercase text-muted-foreground">
                       Navigation
@@ -515,8 +515,8 @@ export default function Home() {
                           key={l.href}
                           href={l.href}
                           onClick={() => setMobileOpen(false)}
-                          aria-current={isActive ? "true" : undefined}
-                          className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                          aria-current={isActive ? "location" : undefined}
+                          className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors min-h-11 ${
                             isActive
                               ? "bg-primary text-primary-foreground"
                               : "text-foreground hover:bg-muted"
@@ -533,33 +533,6 @@ export default function Home() {
                         </a>
                       );
                     })}
-
-                    <Separator className="my-4" />
-
-                    <p className="px-2 text-[11px] font-mono font-semibold tracking-widest uppercase text-muted-foreground">
-                      Theme
-                    </p>
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      {themes.map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => setTheme(t.id)}
-                          aria-pressed={theme === t.id}
-                          className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium transition-all ${
-                            theme === t.id
-                              ? "bg-primary text-primary-foreground border-primary"
-                              : "bg-card hover:bg-muted"
-                          }`}
-                        >
-                          <span
-                            className={`h-2.5 w-2.5 rounded-full shrink-0 ${t.dot}`}
-                            aria-hidden="true"
-                          />
-                          {t.label}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 </SheetContent>
               </Sheet>
@@ -579,7 +552,7 @@ export default function Home() {
           >
             <div className="rounded-[18px] bg-card/95 backdrop-blur-xl sm:rounded-[26px]">
               {/* HERO */}
-              <section className="grid gap-8 px-5 pt-7 pb-8 sm:px-8 sm:pt-10 sm:pb-10 md:grid-cols-[1.08fr_0.92fr] md:gap-10 md:px-12 md:py-12">
+              <section className="grid gap-8 px-4 pt-7 pb-8 sm:px-8 sm:pt-10 sm:pb-10 md:grid-cols-[1.08fr_0.92fr] md:gap-10 md:px-12 md:py-12">
                 <div className="flex flex-col justify-center">
                   <div className="inline-flex w-fit max-w-full flex-wrap items-center gap-1.5 self-start rounded-2xl border bg-card p-1.5 shadow-sm sm:gap-2 sm:rounded-full sm:flex-nowrap">
                     <span className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 shrink-0">
@@ -635,13 +608,44 @@ export default function Home() {
                       className="hidden h-1 w-1 rounded-full bg-muted-foreground/50 shrink-0 sm:inline-block"
                       aria-hidden="true"
                     />
-                    <span className="min-w-0 break-words text-xs text-muted-foreground">
+                    <a
+                      href={MAPS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-w-0 break-words text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-primary hover:underline"
+                    >
                       B.O.C More, Ray Bazar, Atharabari
-                    </span>
+                    </a>
                   </div>
 
-                  {/* Social links only (no extra CTA buttons) */}
+                  {/* Primary actions */}
                   <div className="mt-6 flex flex-wrap items-center gap-3">
+                    <a
+                      href="#store"
+                      onMouseEnter={() => isFlux && setCursorHover(true)}
+                      onMouseLeave={() => isFlux && setCursorHover(false)}
+                      className="touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md max-sm:w-full"
+                    >
+                      <Store className="h-4 w-4" aria-hidden="true" />
+                      Visit the store
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                    <a
+                      href="#contact"
+                      onMouseEnter={() => isFlux && setCursorHover(true)}
+                      onMouseLeave={() => isFlux && setCursorHover(false)}
+                      className="touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-full border bg-card px-5 py-2 text-sm font-medium text-foreground shadow-xs transition-all hover:-translate-y-0.5 hover:bg-muted hover:shadow-md max-sm:w-full"
+                    >
+                      <Mail className="h-4 w-4" aria-hidden="true" />
+                      Get in touch
+                    </a>
+                  </div>
+
+                  {/* Social links */}
+                  <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                    <span className="font-mono text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
+                      Find me on
+                    </span>
                     {[
                       {
                         href: "https://facebook.com/sayid2kx",
@@ -720,7 +724,7 @@ export default function Home() {
                   style={{ perspective: isFlux ? 800 : undefined }}
                 >
                   <motion.div
-                    className="relative"
+                    className="relative w-full max-w-[230px] sm:max-w-[270px] md:max-w-[330px]"
                     onMouseMove={onHeroMove}
                     onMouseLeave={onHeroLeave}
                     style={
@@ -751,7 +755,7 @@ export default function Home() {
                         <div className="absolute -inset-10 bg-gradient-to-br from-violet-600/8 via-transparent to-cyan-500/8 blur-2xl rounded-full pointer-events-none" />
                       </>
                     )}
-                    <div className="relative h-[230px] w-[230px] max-w-[78vw] overflow-hidden rounded-full border bg-card p-1.5 shadow-2xl sm:h-[270px] sm:w-[270px] md:h-[330px] md:w-[330px]">
+                    <div className="relative aspect-square w-full overflow-hidden rounded-full border bg-card p-1.5 shadow-2xl">
                       <div className="h-full w-full overflow-hidden rounded-full border-4 border-card">
                         <Image
                           src="/assets/sayid-new.webp"
@@ -786,13 +790,28 @@ export default function Home() {
                 </div>
               </section>
 
-              {/* LEARNING SIMULATION — centered, no surrounding text */}
+              {/* LEARNING SIMULATION */}
               <section
                 id="simulation"
-                aria-label="Learning simulation"
-                className="flex justify-center px-5 pb-8 sm:px-8 sm:pb-10 md:px-12"
+                aria-labelledby="simulation-title"
+                className="px-4 pb-8 sm:px-8 sm:pb-10 md:px-12"
               >
-                <div className="w-full max-w-[880px]">
+                <div className="mx-auto w-full max-w-[880px]">
+                  <div className="mb-4 text-center">
+                    <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
+                      Continuous Learning
+                    </span>
+                    <h2
+                      id="simulation-title"
+                      className="mt-1 font-heading text-[clamp(1.35rem,2.5vw,1.8rem)] tracking-tight"
+                    >
+                      Study, build, serve
+                    </h2>
+                    <p className="mx-auto mt-2 max-w-[56ch] text-sm leading-6 text-muted-foreground">
+                      CS foundations, full-stack code, everyday tools, and business
+                      ideas — all feeding the way the store runs today.
+                    </p>
+                  </div>
                   <LearningSimulation theme={theme} />
                 </div>
               </section>
@@ -803,7 +822,7 @@ export default function Home() {
               <section
                 id="about"
                 tabIndex={-1}
-                className="scroll-mt-24 px-5 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
+                className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <div>
                   <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
@@ -875,7 +894,7 @@ export default function Home() {
                       <p className="mt-2 text-sm font-medium text-foreground">
                         Family business · Machinery, Cycle Parts & Hardware
                       </p>
-                      <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span>Everyday, 9:30 AM – 11:30 PM</span>
                         <a
                           href="#store"
@@ -896,34 +915,34 @@ export default function Home() {
               <section
                 id="gallery"
                 tabIndex={-1}
-                className="scroll-mt-24 px-5 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
+                className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                  <div>
-                    <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
-                      02 · Visual Journal
-                    </span>
-                    <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
-                      Life In Frames
-                    </h2>
-                    <p className="mt-2 max-w-[40ch] text-sm leading-6 text-muted-foreground sm:text-base">
-                      Seven frames — presence, focus, and life outside work.
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tracking-widest uppercase text-muted-foreground">
-                    <span className="hidden sm:inline">Drag, use arrows, or click to expand</span>
-                    <span className="sm:hidden">Swipe or tap to expand</span>
+                <div>
+                  <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
+                    02 · Visual Journal
                   </span>
+                  <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
+                    Life In Frames
+                  </h2>
+                  <p className="mt-2 max-w-[40ch] text-sm leading-6 text-muted-foreground sm:text-base">
+                    Seven frames — presence, focus, and life outside work.
+                  </p>
                 </div>
 
-                <div className="mt-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-40px" }}
+                  transition={{ duration: 0.5 }}
+                  className="mt-6"
+                >
                   <GalleryRing
                     theme={theme}
                     onHover={(h) => {
                       if (isFlux) setCursorHover(h);
                     }}
                   />
-                </div>
+                </motion.div>
               </section>
 
               <Separator />
@@ -932,7 +951,7 @@ export default function Home() {
               <section
                 id="journey"
                 tabIndex={-1}
-                className="scroll-mt-24 px-5 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
+                className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <div>
                   <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
@@ -941,6 +960,10 @@ export default function Home() {
                   <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
                     My Journey
                   </h2>
+                  <p className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
+                    From classrooms to the shop floor — the path from computer
+                    science into running the family business.
+                  </p>
                 </div>
 
                 <div className="mx-auto mt-6 max-w-[820px]">
@@ -1034,7 +1057,7 @@ export default function Home() {
               <section
                 id="github"
                 tabIndex={-1}
-                className="scroll-mt-24 px-5 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
+                className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <GitHubProfile
                   theme={theme}
@@ -1050,7 +1073,7 @@ export default function Home() {
               <section
                 id="education"
                 tabIndex={-1}
-                className="scroll-mt-24 px-5 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
+                className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <div>
                   <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
@@ -1059,6 +1082,10 @@ export default function Home() {
                   <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
                     Education
                   </h2>
+                  <p className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
+                    Formal training in science and computer science, from school
+                    in Atharabari to university in Netrokona.
+                  </p>
                 </div>
 
                 <div className="mx-auto mt-6 grid max-w-[900px] gap-4">
@@ -1121,7 +1148,7 @@ export default function Home() {
               <section
                 id="store"
                 tabIndex={-1}
-                className="scroll-mt-24 px-5 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
+                className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                   <div>
@@ -1131,12 +1158,27 @@ export default function Home() {
                     <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
                       Our Store
                     </h2>
+                    <p className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
+                      Machinery, cycle parts, and general hardware under one roof
+                      in Ishwargonj, Mymensingh.
+                    </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge className="rounded-full gap-1.5">
                       <Store className="h-3 w-3" aria-hidden="true" /> Shahin Machinery
                     </Badge>
                     <StoreStatus />
+                    <a
+                      href={MAPS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onMouseEnter={() => isFlux && setCursorHover(true)}
+                      onMouseLeave={() => isFlux && setCursorHover(false)}
+                      className="touch-target inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                    >
+                      <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
+                      Get directions
+                    </a>
                   </div>
                 </div>
 
@@ -1228,7 +1270,7 @@ export default function Home() {
                             rel="noopener noreferrer"
                             onMouseEnter={() => setCursorHover(true)}
                             onMouseLeave={() => setCursorHover(false)}
-                            className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground shadow-lg shadow-violet-600/15 transition-colors hover:bg-primary/90"
+                            className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground shadow-lg shadow-violet-600/15 transition-colors hover:bg-primary/90 max-sm:w-full"
                           >
                             <Navigation className="h-4 w-4" aria-hidden="true" />
                             View on Google Maps
@@ -1240,7 +1282,7 @@ export default function Home() {
                           href={MAPS_URL}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                          className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 max-sm:w-full"
                         >
                           <Navigation className="h-4 w-4" aria-hidden="true" />
                           View on Google Maps
@@ -1253,7 +1295,7 @@ export default function Home() {
                         onClick={handleCopyAddress}
                         onMouseEnter={() => isFlux && setCursorHover(true)}
                         onMouseLeave={() => isFlux && setCursorHover(false)}
-                        className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full border bg-muted/40 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                        className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full border bg-muted/40 px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted max-sm:w-full"
                       >
                         {copiedAddress ? (
                           <>
@@ -1282,7 +1324,7 @@ export default function Home() {
               <section
                 id="contact"
                 tabIndex={-1}
-                className="scroll-mt-24 px-5 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
+                className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <div>
                   <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
@@ -1291,6 +1333,10 @@ export default function Home() {
                   <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
                     Get In Touch
                   </h2>
+                  <p className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
+                    Store address, hours, and email — everything you need to
+                    visit or write.
+                  </p>
                 </div>
 
                 <Card className="mt-6 rounded-2xl border bg-muted/20 p-5 shadow-sm sm:p-6 md:p-8">
@@ -1307,7 +1353,7 @@ export default function Home() {
                   </div>
 
                   <div className="mt-6 grid gap-3 sm:gap-4 md:grid-cols-3">
-                    <div className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs">
+                    <div className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md">
                       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border bg-muted/40">
                         <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
                       </div>
@@ -1332,7 +1378,7 @@ export default function Home() {
                       </div>
                     </div>
 
-                    <div className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs">
+                    <div className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md">
                       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border bg-muted/40">
                         <Mail className="h-4 w-4 text-primary" aria-hidden="true" />
                       </div>
@@ -1348,27 +1394,13 @@ export default function Home() {
                         >
                           {EMAIL}
                         </a>
-                        <button
-                          type="button"
-                          onClick={handleCopyEmail}
-                          className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                        >
-                          {copiedEmail ? (
-                            <>
-                              <Check className="h-3 w-3" aria-hidden="true" />
-                              Copied to clipboard
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3 w-3" aria-hidden="true" />
-                              Copy email address
-                            </>
-                          )}
-                        </button>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Use the button below to copy it.
+                        </p>
                       </div>
                     </div>
 
-                    <div className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs">
+                    <div className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md">
                       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border bg-muted/40">
                         <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
                       </div>
@@ -1398,7 +1430,7 @@ export default function Home() {
                           href={`mailto:${EMAIL}`}
                           onMouseEnter={() => setCursorHover(true)}
                           onMouseLeave={() => setCursorHover(false)}
-                          className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground shadow-lg shadow-violet-600/15 transition-colors hover:bg-primary/90"
+                          className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground shadow-lg shadow-violet-600/15 transition-colors hover:bg-primary/90 max-sm:w-full"
                         >
                           <Mail className="h-4 w-4" aria-hidden="true" /> Email Sayid
                         </a>
@@ -1406,7 +1438,7 @@ export default function Home() {
                     ) : (
                       <a
                         href={`mailto:${EMAIL}`}
-                        className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                        className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 max-sm:w-full"
                       >
                         <Mail className="h-4 w-4" aria-hidden="true" /> Email Sayid
                       </a>
@@ -1417,7 +1449,7 @@ export default function Home() {
                       onClick={handleCopyEmail}
                       onMouseEnter={() => isFlux && setCursorHover(true)}
                       onMouseLeave={() => isFlux && setCursorHover(false)}
-                      className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full border bg-card px-5 py-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted"
+                      className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full border bg-card px-5 py-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted max-sm:w-full"
                     >
                       {copiedEmail ? (
                         <>
@@ -1544,7 +1576,7 @@ export default function Home() {
                     <li key={l.href}>
                       <a
                         href={l.href}
-                        className="inline-block py-0.5 transition-colors hover:text-white"
+                        className="inline-block py-1.5 transition-colors hover:text-white"
                       >
                         {l.label}
                       </a>
@@ -1595,6 +1627,14 @@ export default function Home() {
               <span className="font-mono text-xs tracking-wide text-white/75">
                 © {year} Sarowar Jahan Sayid · Mymensingh, Bangladesh
               </span>
+              <a
+                href="#top"
+                onClick={scrollTop}
+                className="touch-target inline-flex min-h-10 items-center gap-1.5 font-mono text-xs tracking-wide text-white/80 transition-colors hover:text-white"
+              >
+                Back to top
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
               <span className="font-mono text-xs tracking-wide text-white/70">
                 Shahin Machinery & Hardware Store
               </span>
@@ -1613,7 +1653,11 @@ export default function Home() {
               onClick={scrollTop}
               onMouseEnter={() => isFlux && setCursorHover(true)}
               onMouseLeave={() => isFlux && setCursorHover(false)}
-              className="touch-target fixed bottom-5 right-5 z-40 grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 sm:bottom-6 sm:right-6"
+              className="touch-target fixed z-40 grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-colors hover:bg-primary/90"
+              style={{
+                bottom: "max(1.25rem, env(safe-area-inset-bottom))",
+                right: "max(1.25rem, env(safe-area-inset-right))",
+              }}
               aria-label="Back to top"
             >
               <ArrowUp className="h-5 w-5" aria-hidden="true" />

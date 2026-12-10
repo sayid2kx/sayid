@@ -340,6 +340,8 @@
     font-family: var(--font-inter), system-ui, sans-serif;
     line-height: 1.5;
     overflow-wrap: break-word;
+    /* Safety net against horizontal scroll from decorative layers on small screens */
+    overflow-x: clip;
     transition: background-color 220ms ease, color 180ms ease;
   }
 
@@ -581,7 +583,7 @@ body::before {
 @media (max-width: 768px) { .flux-cursor { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .flux-cursor { display: none !important; } }
 
-/* Flux scroll progress */
+/* Scroll progress — visible in every theme (accent-tinted; Flux keeps its gradient) */
 .flux-progress {
   position: fixed;
   top: 0;
@@ -590,12 +592,14 @@ body::before {
   height: 2.5px;
   z-index: 60;
   transform-origin: left;
-  background: linear-gradient(90deg, #7c3aed, #4f46e5, #06b6d4);
-  opacity: 0;
-  transition: opacity 0.3s;
+  will-change: transform;
+  background: linear-gradient(90deg, var(--accent), color-mix(in oklab, var(--accent) 55%, var(--primary)));
+  opacity: 1;
   pointer-events: none;
 }
-[data-theme="flux"] .flux-progress { opacity: 1; }
+[data-theme="flux"] .flux-progress {
+  background: linear-gradient(90deg, #7c3aed, #4f46e5, #06b6d4);
+}
 
 /* Gallery — 3D circular carousel (all themes) */
 .ring-stage {

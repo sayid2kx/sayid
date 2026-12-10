@@ -6,6 +6,7 @@ import {
   Link2,
   Building2,
   Users,
+  UserPlus,
   BookMarked,
   CalendarDays,
   ExternalLink,
@@ -314,7 +315,7 @@ export function GitHubProfile({
                     </div>
                   </div>
                   <div className="flex flex-col items-center justify-center rounded-2xl border bg-muted/25 p-4 text-center shadow-sm sm:p-5">
-                    <Users className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <UserPlus className="h-4 w-4 text-primary" aria-hidden="true" />
                     <div className="tabular-nums mt-1.5 text-2xl font-bold tracking-tight sm:text-3xl">
                       {display.following}
                     </div>
@@ -397,20 +398,27 @@ export function GitHubProfile({
               </div>
 
               {!chartError ? (
-                <div
-                  role="region"
-                  tabIndex={0}
-                  aria-label="GitHub daily contribution activity chart"
-                  className="mt-3 overflow-x-auto rounded-xl border bg-card p-3"
-                >
-                  <img
-                    src={`https://ghchart.rshah.org/${chartHex}/${USERNAME}`}
-                    alt={`GitHub contribution graph for ${USERNAME} over the last 12 months`}
-                    width={663}
-                    height={104}
-                    decoding="async"
-                    onError={() => setChartError(true)}
-                    className="h-auto w-full min-w-[640px] object-contain"
+                <div className="relative mt-3">
+                  <div
+                    role="region"
+                    tabIndex={0}
+                    aria-label="GitHub daily contribution activity chart — scroll horizontally on small screens"
+                    className="overflow-x-auto rounded-xl border bg-card p-3"
+                  >
+                    <img
+                      src={`https://ghchart.rshah.org/${chartHex}/${USERNAME}`}
+                      alt={`GitHub contribution graph for ${USERNAME} over the last 12 months`}
+                      width={663}
+                      height={104}
+                      decoding="async"
+                      onError={() => setChartError(true)}
+                      className="h-auto w-full min-w-[640px] object-contain"
+                    />
+                  </div>
+                  {/* Scroll affordance: fade at the right edge on small screens only */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-0 w-10 rounded-r-xl bg-gradient-to-l from-card to-transparent sm:hidden"
                   />
                 </div>
               ) : (
