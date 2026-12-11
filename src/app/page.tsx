@@ -47,6 +47,8 @@ const EMAIL = "sayid2kx@gmail.com";
 const STORE_ADDRESS =
   "Shahin Machinery and Hardware Store, B.O.C More, Ray Bazar, Atharabari, Ishwargonj, Mymensingh";
 const MAPS_URL = "https://share.google/M3bdx9U0iHBYfvYTG";
+const MAPS_EMBED_URL =
+  "https://www.google.com/maps?q=24.6450576%2C90.7168827&z=16&output=embed";
 
 const navLinks = [
   { href: "#about", id: "about", label: "About" },
@@ -905,21 +907,6 @@ export default function Home() {
                       in Ishwargonj, Mymensingh.
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge className="rounded-full gap-1.5">
-                      <Store className="h-3 w-3" aria-hidden="true" /> Shahin Machinery
-                    </Badge>
-                    <StoreStatus />
-                    <a
-                      href={MAPS_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="touch-target inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-                    >
-                      <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
-                      Get directions
-                    </a>
-                  </div>
                 </div>
 
                 {/* 3-column bento on desktop */}
@@ -1029,6 +1016,17 @@ export default function Home() {
                     </div>
                   </div>
 
+                  <div className="mt-5 overflow-hidden rounded-xl border bg-muted">
+                    <iframe
+                      src={MAPS_EMBED_URL}
+                      title="Map preview: Shahin Machinery and Hardware Store, B.O.C More, Ray Bazar, Atharabari, Ishwargonj, Mymensingh"
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                      allowFullScreen
+                      className="block h-[280px] w-full border-0 sm:h-[340px]"
+                    />
+                  </div>
+
                   <p className="visually-hidden" role="status" aria-live="polite">
                     {copiedAddress ? "Store address copied to clipboard." : ""}
                   </p>
@@ -1126,9 +1124,6 @@ export default function Home() {
                         <div className="mt-1 text-sm font-medium">
                           Everyday, 9:30 AM – 11:30 PM
                         </div>
-                        <div className="mt-2">
-                          <StoreStatus />
-                        </div>
                       </div>
                     </div>
                   </div>
@@ -1175,29 +1170,28 @@ export default function Home() {
           className="mt-10 border-t text-white"
           style={{ background: "var(--footer-bg)" }}
         >
-          <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-12 md:py-16">
-            <div className="grid gap-10 md:grid-cols-[1.5fr_0.75fr_1fr]">
+          <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-12">
               <div>
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 overflow-hidden rounded-full border border-white/20">
-                    <img
-                      src="/assets/sayid-new.webp"
-                      alt="Sarowar Jahan Sayid"
-                      width={40}
-                      height={40}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                  <span className="font-heading text-lg tracking-tight">
-                    Sarowar Jahan Sayid
-                  </span>
+                <div className="flex items-center justify-center gap-3">
+                <div className="h-10 w-10 overflow-hidden rounded-full border border-white/20">
+                  <img
+                    src="/assets/sayid-new.webp"
+                    alt="Sarowar Jahan Sayid"
+                    width={40}
+                    height={40}
+                    className="h-full w-full object-cover"
+                  />
                 </div>
-                <p className="mt-4 max-w-sm text-sm leading-6 text-white/75">
+                <span className="font-heading text-lg tracking-tight">
+                  Sarowar Jahan Sayid
+                </span>
+                </div>
+                <p className="mx-auto mt-4 max-w-sm text-center text-sm leading-6 text-white/75">
                   Computer Science graduate turned entrepreneur, managing Shahin
                   Machinery and Hardware Store in Mymensingh — trusted supplier
                   for machinery, cycle parts and general hardware.
                 </p>
-                <div className="mt-6 flex gap-3">
+                <div className="mt-6 flex justify-center gap-3">
                   <a
                     href="https://facebook.com/sayid2kx"
                     target="_blank"
@@ -1259,76 +1253,10 @@ export default function Home() {
                 </div>
               </div>
 
-              <div>
-                <h3 className="font-mono text-xs font-semibold tracking-widest uppercase text-white/75">
-                  Sections
-                </h3>
-                <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-white/80 md:grid-cols-1">
-                  {navLinks.map((l) => (
-                    <li key={l.href}>
-                      <a
-                        href={l.href}
-                        className="inline-block py-1.5 transition-colors hover:text-white"
-                      >
-                        {l.label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
 
-              <div>
-                <h3 className="font-mono text-xs font-semibold tracking-widest uppercase text-white/75">
-                  Visit
-                </h3>
-                <div className="mt-4 space-y-3 text-sm leading-6 text-white/80">
-                  <p>
-                    B.O.C More, Ray Bazar
-                    <br />
-                    Atharabari, Ishwargonj
-                    <br />
-                    Mymensingh, Bangladesh
-                  </p>
-                  <div className="flex flex-col items-start gap-2">
-                    <a
-                      href={MAPS_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 font-medium text-white hover:text-white/85 transition-colors"
-                    >
-                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> View on Google Maps
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </a>
-                    <a
-                      href={`mailto:${EMAIL}`}
-                      className="inline-flex items-center gap-2 font-medium text-white hover:text-white/85 transition-colors"
-                    >
-                      <Mail className="h-3.5 w-3.5" aria-hidden="true" /> {EMAIL}
-                    </a>
-                  </div>
-                  <p className="font-mono text-xs tracking-wide text-white/75">
-                    Everyday, 9:30 AM – 11:30 PM
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <Separator className="my-10 bg-white/15" />
-
-            <div className="flex flex-col items-center justify-between gap-3 text-center md:flex-row">
+            <div className="mt-10 flex flex-col items-center justify-center gap-3 border-t border-white/15 pt-6 text-center">
               <span className="font-mono text-xs tracking-wide text-white/75">
                 © {year} Sarowar Jahan Sayid · Mymensingh, Bangladesh
-              </span>
-              <a
-                href="#top"
-                onClick={scrollTop}
-                className="touch-target inline-flex min-h-10 items-center gap-1.5 font-mono text-xs tracking-wide text-white/80 transition-colors hover:text-white"
-              >
-                Back to top
-                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-              <span className="font-mono text-xs tracking-wide text-white/70">
-                Shahin Machinery & Hardware Store
               </span>
             </div>
           </div>
