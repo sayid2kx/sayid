@@ -66,7 +66,6 @@ export function GalleryRing() {
     radius: 220,
     dragging: false,
     captured: false,
-    hovering: false,
     moved: false,
     lastX: 0,
     downX: 0,
@@ -150,10 +149,12 @@ export function GalleryRing() {
           st.resumeAt = t + 2400;
         }
       } else {
+        // NOTE: no hover-pause — hovering the gallery (or a tap's synthesized
+        // hover on touch devices, which may never fire mouseleave) froze the
+        // slow auto-spin indefinitely. The pause button is the explicit stop.
         const paused =
           autoPausedRef.current ||
           st.dragging ||
-          st.hovering ||
           lightboxIndex !== null ||
           !stageVisible ||
           document.hidden ||
@@ -181,6 +182,18 @@ export function GalleryRing() {
     const onResize = () => layoutRing();
     window.addEventListener("resize", onResize);
 
+    // Safety net: if a drag ends outside the stage without pointer capture,
+    // also clear `dragging`/`resumeAt (= Infinity)` here — otherwise the
+    // auto-spin would stay paused forever.
+    const onWindowPointerEnd = () => {
+      if (!st.dragging) return;
+      st.dragging = false;
+      st.captured = false;
+      st.resumeAt = performance.now() + 2500;
+    };
+    window.addEventListener("pointerup", onWindowPointerEnd);
+    window.addEventListener("pointercancel", onWindowPointerEnd);
+
     st.last = performance.now();
     st.raf = requestAnimationFrame(frame);
 
@@ -189,6 +202,8 @@ export function GalleryRing() {
       ro.disconnect();
       io.disconnect();
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointerup", onWindowPointerEnd);
+      window.removeEventListener("pointercancel", onWindowPointerEnd);
     };
   }, [lightboxIndex, layoutRing, paintRing]);
 
@@ -324,13 +339,6 @@ export function GalleryRing() {
         onPointerMove={onRingMove}
         onPointerUp={onRingEnd}
         onPointerCancel={onRingEnd}
-        onMouseEnter={() => {
-          ring.current.hovering = true;
-        }}
-        onMouseLeave={() => {
-          ring.current.hovering = false;
-          ring.current.resumeAt = performance.now() + 1200;
-        }}
         className="ring-stage flex h-[320px] cursor-grab items-center justify-center overflow-hidden active:cursor-grabbing sm:h-[420px]"
         style={{ touchAction: "pan-y" }}
       >
@@ -390,8 +398,18 @@ export function GalleryRing() {
       {/* Pause/play for the auto-rotation, inside the stage top-right */}
       <button
         type="button"
-        onClick={() => setAutoPaused((p) => !p)}
+        onClick={() => {
+          // Resuming via the button should restart the spin immediately, not
+          // wait out a leftover drag resume delay — including the delay a
+          // still-running goToFrame animation would set when it completes.
+          if (autoPaused) {
+            ring.current.resumeAt = 0;
+            ring.current.anim = null;
+          }
+          setAutoPaused(!autoPaused);
+        }}
         onPointerDown={(e) => e.stopPropagation()}
+        aria-pressed={autoPaused}
         aria-label={
           autoPaused ? "Resume automatic gallery spin" : "Pause automatic gallery spin"
         }
