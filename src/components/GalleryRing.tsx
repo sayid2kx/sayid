@@ -362,7 +362,7 @@ export function GalleryRing() {
                   onFocus={() => goToFrame(i, false)}
                   onClick={onRingCardClick(i)}
                   aria-label={`Open full preview of frame ${i + 1}: ${caption}`}
-                  className="group relative block h-full w-full overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-shadow hover:shadow-xl"
+                  className="ring-card group relative block h-full w-full overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-shadow hover:shadow-xl"
                 >
                   <img
                     src={item.src}

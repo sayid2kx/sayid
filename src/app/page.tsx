@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
   motion,
@@ -8,6 +8,8 @@ import {
   MotionConfig,
   useSpring,
   useScroll,
+  useTransform,
+  useVelocity,
 } from "framer-motion";
 import {
   MapPin,
@@ -42,6 +44,7 @@ import { LearningSimulation } from "@/components/LearningSimulation";
 import { GitHubProfile } from "@/components/GitHubProfile";
 import { GalleryRing } from "@/components/GalleryRing";
 import { StoreStatus } from "@/components/StoreStatus";
+import { EASE_EXPO, Eyebrow, Reveal, SplitWords, Subcopy } from "@/components/motion";
 
 const EMAIL = "sayid2kx@gmail.com";
 const STORE_ADDRESS =
@@ -49,6 +52,15 @@ const STORE_ADDRESS =
 const MAPS_URL = "https://share.google/M3bdx9U0iHBYfvYTG";
 const MAPS_EMBED_URL =
   "https://www.google.com/maps?q=24.6450576%2C90.7168827&z=16&output=embed";
+
+const MARQUEE_SET = [
+  "Machinery",
+  "Cycle Parts",
+  "General Hardware",
+  "Shahin Machinery",
+  "Mymensingh",
+];
+const MARQUEE_ITEMS = [...MARQUEE_SET, ...MARQUEE_SET, ...MARQUEE_SET];
 
 const navLinks = [
   { href: "#about", id: "about", label: "About" },
@@ -149,12 +161,55 @@ export default function Home() {
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
 
-  const { scrollYProgress } = useScroll();
+  const journeyRef = useRef<HTMLDivElement>(null);
+
+  const { scrollYProgress, scrollY } = useScroll();
   const progressScale = useSpring(scrollYProgress, {
     damping: 30,
     stiffness: 120,
     restDelta: 0.001,
   });
+
+  // Hero photo + simulation parallax (scroll-linked, spring-smoothed)
+  const heroParallaxRaw = useTransform(scrollYProgress, [0, 0.18], [0, 44]);
+  const heroParallaxY = useSpring(heroParallaxRaw, { stiffness: 120, damping: 30 });
+  const simParallaxRaw = useTransform(scrollYProgress, [0.04, 0.3], [20, -14]);
+  const simParallaxY = useSpring(simParallaxRaw, { stiffness: 120, damping: 30 });
+
+  // Subtle scroll-velocity skew (decays back to level, like the static port)
+  const velocity = useVelocity(scrollY);
+  const skewRaw = useTransform(velocity, [-1400, 1400], [-1.6, 1.6]);
+  const skewX = useSpring(skewRaw, { stiffness: 180, damping: 40, mass: 0.4 });
+
+  // Journey timeline line draws itself with section progress
+  const { scrollYProgress: journeyRaw } = useScroll({
+    target: journeyRef,
+    offset: ["start 0.78", "end 0.45"],
+  });
+  const journeyProgress = useSpring(journeyRaw, {
+    stiffness: 120,
+    damping: 30,
+    restDelta: 0.001,
+  });
+
+  // Pointer-driven polish — fine pointers only (no-ops on touch devices)
+  const spotlight = (e: React.MouseEvent<HTMLElement>) => {
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    e.currentTarget.style.setProperty("--mx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+    e.currentTarget.style.setProperty("--my", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+  };
+  const magneticMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(-8, Math.min(8, (e.clientX - (r.left + r.width / 2)) * 0.22));
+    const y = Math.max(-6, Math.min(6, (e.clientY - (r.top + r.height / 2)) * 0.3));
+    e.currentTarget.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  };
+  const magneticLeave = (e: React.PointerEvent<HTMLElement>) => {
+    e.currentTarget.style.transform = "";
+  };
 
   useEffect(() => {
     setYear(new Date().getFullYear());
@@ -315,7 +370,7 @@ export default function Home() {
                       Navigation
                     </SheetTitle>
                   </SheetHeader>
-                  <div className="flex flex-col gap-1 px-2">
+                  <div className="sheet-links flex flex-col gap-1 px-2">
                     {navLinks.map((l, idx) => {
                       const isActive = activeSection === l.id;
                       return (
@@ -354,15 +409,18 @@ export default function Home() {
           className="mx-auto w-full max-w-[1200px] px-3 pt-[72px] sm:px-4 sm:pt-[88px] md:px-6 md:pt-[104px] focus:outline-none"
         >
           {/* Outer editorial container with --main-gradient hairline */}
-          <div
-            className="relative rounded-[20px] p-[1.5px] shadow-xl sm:rounded-[28px]"
-            style={{ background: "var(--main-gradient)" }}
-          >
+          <div className="animated-frame relative rounded-[20px] p-[1.5px] shadow-xl sm:rounded-[28px]">
             <div className="rounded-[18px] bg-card/95 backdrop-blur-xl sm:rounded-[26px]">
               {/* HERO */}
               <section className="grid gap-8 px-4 pt-7 pb-8 sm:px-8 sm:pt-10 sm:pb-10 md:grid-cols-[1.08fr_0.92fr] md:gap-10 md:px-12 md:py-12">
                 <div className="flex flex-col justify-center">
-                  <div className="inline-flex w-fit max-w-full flex-wrap items-center gap-1.5 self-start rounded-2xl border bg-card p-1.5 shadow-sm sm:gap-2 sm:rounded-full sm:flex-nowrap">
+                  <motion.div
+                    data-motion-blur=""
+                    className="inline-flex w-fit max-w-full flex-wrap items-center gap-1.5 self-start rounded-2xl border bg-card p-1.5 shadow-sm sm:gap-2 sm:rounded-full sm:flex-nowrap"
+                    initial={{ opacity: 0, y: 24, scale: 0.99, filter: "blur(8px)" }}
+                    animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+                    transition={{ duration: 1.05, ease: EASE_EXPO, delay: 0 }}
+                  >
                     <span className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 shrink-0">
                       <span className="grid h-5 w-5 place-items-center rounded-full bg-card border text-primary shrink-0">
                         <GraduationCap className="h-3 w-3" aria-hidden="true" />
@@ -380,9 +438,15 @@ export default function Home() {
                         Hardware Business Owner
                       </span>
                     </span>
-                  </div>
+                  </motion.div>
 
-                  <h1 className="mt-6 font-heading text-[clamp(2.35rem,5vw,3.75rem)] font-normal leading-[1.04] tracking-[-0.035em]">
+                  <motion.h1
+                    data-motion-blur=""
+                    className="mt-6 font-heading text-[clamp(2.35rem,5vw,3.75rem)] font-normal leading-[1.04] tracking-[-0.035em]"
+                    initial={{ opacity: 0, y: 28, scale: 0.99, filter: "blur(9px)" }}
+                    animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+                    transition={{ duration: 1.1, ease: EASE_EXPO, delay: 0.12 }}
+                  >
                     Sarowar Jahan{" "}
                     <span className="block sm:inline">
                       <span className="font-heading italic text-primary relative inline-block">
@@ -393,18 +457,30 @@ export default function Home() {
                         />
                       </span>
                     </span>
-                  </h1>
+                  </motion.h1>
 
-                  <p className="mt-5 max-w-[58ch] text-[15px] leading-7 text-muted-foreground md:text-[17px]">
+                  <motion.p
+                    data-motion-blur=""
+                    className="mt-5 max-w-[58ch] text-[15px] leading-7 text-muted-foreground md:text-[17px]"
+                    initial={{ opacity: 0, y: 26, filter: "blur(8px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    transition={{ duration: 1.05, ease: EASE_EXPO, delay: 0.24 }}
+                  >
                     Computer Science graduate turned entrepreneur, managing{" "}
                     <strong className="font-semibold text-foreground">
                       Shahin Machinery and Hardware Store
                     </strong>{" "}
                     in Mymensingh — your trusted supplier for machinery, cycle
                     parts, and general hardware.
-                  </p>
+                  </motion.p>
 
-                  <div className="mt-4 inline-flex w-fit max-w-full flex-col items-start gap-1 self-start rounded-2xl border bg-muted/40 px-3.5 py-2 text-sm shadow-xs sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:py-1.5">
+                  <motion.div
+                    data-motion-blur=""
+                    className="mt-4 inline-flex w-fit max-w-full flex-col items-start gap-1 self-start rounded-2xl border bg-muted/40 px-3.5 py-2 text-sm shadow-xs sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:py-1.5"
+                    initial={{ opacity: 0, y: 22, filter: "blur(7px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    transition={{ duration: 1, ease: EASE_EXPO, delay: 0.34 }}
+                  >
                     <span className="inline-flex items-center gap-1.5 font-medium shrink-0">
                       <MapPin
                         className="h-3.5 w-3.5 text-primary shrink-0"
@@ -424,12 +500,21 @@ export default function Home() {
                     >
                       B.O.C More, Ray Bazar, Atharabari
                     </a>
-                  </div>
+                  </motion.div>
 
                   {/* Primary actions */}
-                  <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <motion.div
+                    data-motion-blur=""
+                    className="mt-6 flex flex-wrap items-center gap-3"
+                    initial={{ opacity: 0, y: 22, filter: "blur(7px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    transition={{ duration: 1, ease: EASE_EXPO, delay: 0.44 }}
+                  >
                     <a
                       href="#store"
+                      data-magnetic=""
+                      onPointerMove={magneticMove}
+                      onPointerLeave={magneticLeave}
                       className="touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md max-sm:w-full"
                     >
                       <Store className="h-4 w-4" aria-hidden="true" />
@@ -438,15 +523,24 @@ export default function Home() {
                     </a>
                     <a
                       href="#contact"
+                      data-magnetic=""
+                      onPointerMove={magneticMove}
+                      onPointerLeave={magneticLeave}
                       className="touch-target inline-flex min-h-11 items-center justify-center gap-2 rounded-full border bg-card px-5 py-2 text-sm font-medium text-foreground shadow-xs transition-all hover:-translate-y-0.5 hover:bg-muted hover:shadow-md max-sm:w-full"
                     >
                       <Mail className="h-4 w-4" aria-hidden="true" />
                       Get in touch
                     </a>
-                  </div>
+                  </motion.div>
 
                   {/* Social links */}
-                  <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                  <motion.div
+                    data-motion-blur=""
+                    className="mt-5 flex flex-wrap items-center gap-2.5"
+                    initial={{ opacity: 0, y: 18, filter: "blur(6px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    transition={{ duration: 1, ease: EASE_EXPO, delay: 0.54 }}
+                  >
                     <span className="font-mono text-[10px] font-semibold tracking-widest uppercase text-muted-foreground">
                       Find me on
                     </span>
@@ -518,13 +612,22 @@ export default function Home() {
                         {s.icon}
                       </a>
                     ))}
-                  </div>
+                  </motion.div>
                 </div>
 
-                <div className="flex items-center justify-center px-4 sm:px-0">
-                  <motion.div className="relative w-full max-w-[230px] sm:max-w-[270px] md:max-w-[330px]">
-                    <div className="absolute -inset-3 rounded-full bg-gradient-to-tr from-[var(--accent)]/20 via-transparent to-[var(--accent)]/10 blur-2xl" />
-                    <div className="relative aspect-square w-full overflow-hidden rounded-full border bg-card p-1.5 shadow-2xl">
+                <motion.div className="flex items-center justify-center px-4 sm:px-0" style={{ skewX }}>
+                  <motion.div
+                    className="relative w-full max-w-[230px] sm:max-w-[270px] md:max-w-[330px]"
+                    style={{ y: heroParallaxY }}
+                  >
+                    <div className="hero-glow absolute -inset-3 rounded-full bg-gradient-to-tr from-[var(--accent)]/20 via-transparent to-[var(--accent)]/10 blur-2xl" />
+                    <motion.div
+                      data-motion-blur=""
+                      className="relative aspect-square w-full overflow-hidden rounded-full border bg-card p-1.5 shadow-2xl"
+                      initial={{ opacity: 0, scale: 1.08, filter: "blur(12px)" }}
+                      animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                      transition={{ duration: 1.35, ease: EASE_EXPO, delay: 0.25 }}
+                    >
                       <div className="h-full w-full overflow-hidden rounded-full border-4 border-card">
                         <Image
                           src="/assets/sayid-new.webp"
@@ -536,7 +639,7 @@ export default function Home() {
                           unoptimized
                         />
                       </div>
-                    </div>
+                    </motion.div>
 
                     <a
                       href="#store"
@@ -547,7 +650,7 @@ export default function Home() {
                       <Store className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
                     </a>
                   </motion.div>
-                </div>
+                </motion.div>
               </section>
 
               {/* LEARNING SIMULATION */}
@@ -557,24 +660,42 @@ export default function Home() {
                 className="px-4 pb-8 sm:px-8 sm:pb-10 md:px-12"
               >
                 <div className="mx-auto w-full max-w-[880px]">
-                  <div className="mb-4 text-center">
-                    <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
-                      Continuous Learning
-                    </span>
+                  <Reveal className="mb-4 text-center">
+                    <Eyebrow>Continuous Learning</Eyebrow>
                     <h2
                       id="simulation-title"
                       className="mt-1 font-heading text-[clamp(1.35rem,2.5vw,1.8rem)] tracking-tight"
                     >
-                      Study, build, serve
+                      <SplitWords text="Study, build, serve" />
                     </h2>
-                    <p className="mx-auto mt-2 max-w-[56ch] text-sm leading-6 text-muted-foreground">
+                    <Subcopy className="mx-auto mt-2 max-w-[56ch] text-sm leading-6 text-muted-foreground">
                       CS foundations, full-stack code, everyday tools, and business
                       ideas — all feeding the way the store runs today.
-                    </p>
-                  </div>
-                  <LearningSimulation />
+                    </Subcopy>
+                  </Reveal>
+                  <motion.div style={{ y: simParallaxY }}>
+                    <motion.div style={{ skewX }}>
+                      <LearningSimulation />
+                    </motion.div>
+                  </motion.div>
                 </div>
               </section>
+
+              {/* Marquee (decorative; services are listed in the sections above/below) */}
+              <div className="marquee" aria-hidden="true">
+                <div className="marquee-track">
+                  {[0, 1].map((group) => (
+                    <div className="marquee-group" key={group}>
+                      {MARQUEE_ITEMS.map((item, i) => (
+                        <Fragment key={i}>
+                          <span className="marquee-item">{item}</span>
+                          <span className="marquee-dot">✦</span>
+                        </Fragment>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
 
               <Separator />
 
@@ -585,19 +706,19 @@ export default function Home() {
                 className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <div>
-                  <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
-                    01 · Background
-                  </span>
+                  <Eyebrow>01 · Background</Eyebrow>
                   <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
-                    About
+                    <SplitWords text="About" />
                   </h2>
                 </div>
 
                 <div className="mt-6 grid gap-4 sm:gap-6 md:grid-cols-[1.55fr_0.95fr]">
+                  <Reveal>
                   <motion.div
                     whileHover={{ y: -3 }}
                     transition={{ type: "spring", stiffness: 260, damping: 20 }}
-                    className="rounded-2xl border bg-muted/25 p-5 shadow-sm sm:p-6"
+                    onMouseMove={spotlight}
+                    className="spotlight-card h-full rounded-2xl border bg-muted/25 p-5 shadow-sm sm:p-6"
                   >
                     <div className="grid h-11 w-11 place-items-center rounded-xl border bg-card text-primary shadow-xs">
                       <Lightbulb className="h-5 w-5" aria-hidden="true" />
@@ -622,9 +743,10 @@ export default function Home() {
                       </Badge>
                     </div>
                   </motion.div>
+                  </Reveal>
 
-                  <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                    <Card className="flex flex-col items-center justify-center rounded-2xl bg-muted/25 p-4 text-center shadow-sm sm:p-5">
+                  <Reveal delay={0.1} className="grid grid-cols-2 gap-3 sm:gap-4">
+                    <Card onMouseMove={spotlight} className="spotlight-card flex flex-col items-center justify-center rounded-2xl bg-muted/25 p-4 text-center shadow-sm sm:p-5">
                       <div className="tabular-nums text-2xl font-bold tracking-tight text-primary sm:text-4xl">
                         3+
                       </div>
@@ -633,7 +755,7 @@ export default function Home() {
                       </div>
                     </Card>
 
-                    <Card className="flex flex-col items-center justify-center rounded-2xl bg-muted/25 p-4 text-center shadow-sm sm:p-5">
+                    <Card onMouseMove={spotlight} className="spotlight-card flex flex-col items-center justify-center rounded-2xl bg-muted/25 p-4 text-center shadow-sm sm:p-5">
                       <div className="tabular-nums text-2xl font-bold tracking-tight sm:text-4xl">
                         2026
                       </div>
@@ -642,7 +764,7 @@ export default function Home() {
                       </div>
                     </Card>
 
-                    <Card className="col-span-2 rounded-2xl bg-muted/25 p-5 shadow-sm">
+                    <Card onMouseMove={spotlight} className="spotlight-card col-span-2 rounded-2xl bg-muted/25 p-5 shadow-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-semibold tracking-widest uppercase text-muted-foreground">
                           Shahin Machinery
@@ -663,7 +785,7 @@ export default function Home() {
                         </a>
                       </div>
                     </Card>
-                  </div>
+                  </Reveal>
                 </div>
               </section>
 
@@ -676,26 +798,18 @@ export default function Home() {
                 className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <div>
-                  <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
-                    02 · Visual Journal
-                  </span>
+                  <Eyebrow>02 · Visual Journal</Eyebrow>
                   <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
-                    Life In Frames
+                    <SplitWords text="Life In Frames" />
                   </h2>
-                  <p className="mt-2 max-w-[40ch] text-sm leading-6 text-muted-foreground sm:text-base">
+                  <Subcopy className="mt-2 max-w-[40ch] text-sm leading-6 text-muted-foreground sm:text-base">
                     Seven frames — presence, focus, and life outside work.
-                  </p>
+                  </Subcopy>
                 </div>
 
-                <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: "-40px" }}
-                  transition={{ duration: 0.5 }}
-                  className="mt-6"
-                >
+                <Reveal delay={0.05} className="mt-6">
                   <GalleryRing />
-                </motion.div>
+                </Reveal>
               </section>
 
               <Separator />
@@ -707,26 +821,25 @@ export default function Home() {
                 className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <div>
-                  <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
-                    03 · Timeline
-                  </span>
+                  <Eyebrow>03 · Timeline</Eyebrow>
                   <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
-                    My Journey
+                    <SplitWords text="My Journey" />
                   </h2>
-                  <p className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
+                  <Subcopy className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
                     From classrooms to the shop floor — the path from computer
                     science into running the family business.
-                  </p>
+                  </Subcopy>
                 </div>
 
-                <div className="mx-auto mt-6 max-w-[820px]">
+                <div ref={journeyRef} className="mx-auto mt-6 max-w-[820px]">
                   {journeySteps.map((step, idx) => (
                     <div key={step.title} className="flex gap-3 sm:gap-4 md:gap-6">
                       <div className="flex flex-col items-center">
                         <motion.div
-                          whileInView={{ scale: [0.94, 1.04, 1] }}
-                          viewport={{ once: true }}
-                          transition={{ duration: 0.45, delay: idx * 0.06 }}
+                          initial={{ scale: 0.6, opacity: 0 }}
+                          whileInView={{ scale: [0.94, 1.06, 1], opacity: 1 }}
+                          viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+                          transition={{ duration: 0.6, ease: EASE_EXPO, delay: idx * 0.08 }}
                           className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border shadow-sm sm:h-12 sm:w-12 ${
                             step.current
                               ? "bg-primary text-primary-foreground border-primary"
@@ -736,22 +849,18 @@ export default function Home() {
                           <step.icon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
                         </motion.div>
                         {idx !== journeySteps.length - 1 && (
-                          <div
+                          <motion.div
                             aria-hidden="true"
                             className="mt-2 min-h-[40px] w-px flex-1 bg-gradient-to-b from-[var(--accent)]/45 to-[var(--accent)]/12"
+                            style={{ scaleY: journeyProgress, originY: 0 }}
                           />
                         )}
                       </div>
 
-                      <motion.div
-                        initial={{ y: 10 }}
-                        whileInView={{ y: 0 }}
-                        viewport={{ once: true, margin: "-30px" }}
-                        transition={{ duration: 0.45, delay: idx * 0.06 }}
-                        className="mb-4 flex-1 sm:mb-6"
-                      >
+                      <Reveal delay={idx * 0.08} className="mb-4 flex-1 sm:mb-6">
                         <Card
-                          className={`rounded-2xl bg-muted/25 p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${
+                          onMouseMove={spotlight}
+                          className={`spotlight-card rounded-2xl bg-muted/25 p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${
                             step.current
                               ? "border-[var(--accent)]/35 ring-1 ring-[var(--accent)]/15"
                               : ""
@@ -796,7 +905,7 @@ export default function Home() {
                             ))}
                           </div>
                         </Card>
-                      </motion.div>
+                      </Reveal>
                     </div>
                   ))}
                 </div>
@@ -822,29 +931,22 @@ export default function Home() {
                 className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <div>
-                  <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
-                    05 · Academic
-                  </span>
+                  <Eyebrow>05 · Academic</Eyebrow>
                   <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
-                    Education
+                    <SplitWords text="Education" />
                   </h2>
-                  <p className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
+                  <Subcopy className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
                     Formal training in science and computer science, from school
                     in Atharabari to university in Netrokona.
-                  </p>
+                  </Subcopy>
                 </div>
 
                 <div className="mx-auto mt-6 grid max-w-[900px] gap-4">
                   {educationItems.map((e, idx) => (
-                    <motion.div
-                      key={e.school}
-                      initial={{ y: 8 }}
-                      whileInView={{ y: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.4, delay: idx * 0.05 }}
-                    >
+                    <Reveal key={e.school} delay={idx * 0.08}>
                       <Card
-                        className="rounded-2xl bg-muted/25 p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-6"
+                        onMouseMove={spotlight}
+                        className="spotlight-card rounded-2xl bg-muted/25 p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-6"
                       >
                         <div className="flex gap-3 sm:gap-4">
                           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border bg-card text-primary sm:h-12 sm:w-12">
@@ -881,7 +983,7 @@ export default function Home() {
                           </div>
                         </div>
                       </Card>
-                    </motion.div>
+                    </Reveal>
                   ))}
                 </div>
               </section>
@@ -896,32 +998,24 @@ export default function Home() {
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
-                      06 · Business
-                    </span>
+                    <Eyebrow>06 · Business</Eyebrow>
                     <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
-                      Our Store
+                      <SplitWords text="Our Store" />
                     </h2>
-                    <p className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
+                    <Subcopy className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
                       Machinery, cycle parts, and general hardware under one roof
                       in Ishwargonj, Mymensingh.
-                    </p>
+                    </Subcopy>
                   </div>
                 </div>
 
                 {/* 3-column bento on desktop */}
                 <div className="mt-6 grid gap-4 md:grid-cols-3">
                   {storeCategories.map((cat, idx) => (
-                    <motion.div
-                      key={cat.title}
-                      initial={{ y: 8 }}
-                      whileInView={{ y: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.4, delay: idx * 0.06 }}
-                      className="flex"
-                    >
+                    <Reveal key={cat.title} delay={idx * 0.09} className="flex">
                       <Card
-                        className="flex flex-1 flex-col justify-between rounded-2xl bg-muted/25 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+                        onMouseMove={spotlight}
+                        className="spotlight-card flex flex-1 flex-col justify-between rounded-2xl bg-muted/25 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2">
@@ -952,13 +1046,15 @@ export default function Home() {
                           ))}
                         </div>
                       </Card>
-                    </motion.div>
+                    </Reveal>
                   ))}
                 </div>
 
                 {/* Google Maps Listing & Directions Banner */}
+                <Reveal className="mt-4">
                 <Card
-                  className="mt-4 rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
+                  onMouseMove={spotlight}
+                  className="spotlight-card rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
                 >
                   <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                     <div className="flex items-start gap-4">
@@ -989,6 +1085,9 @@ export default function Home() {
                         href={MAPS_URL}
                         target="_blank"
                         rel="noopener noreferrer"
+                        data-magnetic=""
+                        onPointerMove={magneticMove}
+                        onPointerLeave={magneticLeave}
                         className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 max-sm:w-full"
                       >
                         <Navigation className="h-4 w-4" aria-hidden="true" />
@@ -1016,7 +1115,13 @@ export default function Home() {
                     </div>
                   </div>
 
-                  <div className="mt-5 overflow-hidden rounded-xl border bg-muted">
+                  <motion.div
+                    className="mt-5 overflow-hidden rounded-xl border bg-muted"
+                    initial={{ clipPath: "inset(0 0 100% 0)", opacity: 0.4 }}
+                    whileInView={{ clipPath: "inset(0 0 0% 0)", opacity: 1 }}
+                    viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+                    transition={{ duration: 1.1, ease: EASE_EXPO }}
+                  >
                     <iframe
                       src={MAPS_EMBED_URL}
                       title="Map preview: Shahin Machinery and Hardware Store, B.O.C More, Ray Bazar, Atharabari, Ishwargonj, Mymensingh"
@@ -1025,12 +1130,13 @@ export default function Home() {
                       allowFullScreen
                       className="block h-[280px] w-full border-0 sm:h-[340px]"
                     />
-                  </div>
+                  </motion.div>
 
                   <p className="visually-hidden" role="status" aria-live="polite">
                     {copiedAddress ? "Store address copied to clipboard." : ""}
                   </p>
                 </Card>
+                </Reveal>
               </section>
 
               <Separator />
@@ -1042,19 +1148,18 @@ export default function Home() {
                 className="scroll-mt-24 px-4 py-8 sm:px-8 sm:py-10 md:px-12 md:py-12 focus:outline-none"
               >
                 <div>
-                  <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
-                    07 · Connect
-                  </span>
+                  <Eyebrow>07 · Connect</Eyebrow>
                   <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
-                    Get In Touch
+                    <SplitWords text="Get In Touch" />
                   </h2>
-                  <p className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
+                  <Subcopy className="mt-2 max-w-[52ch] text-sm leading-6 text-muted-foreground sm:text-base">
                     Store address, hours, and email — everything you need to
                     visit or write.
-                  </p>
+                  </Subcopy>
                 </div>
 
-                <Card className="mt-6 rounded-2xl border bg-muted/20 p-5 shadow-sm sm:p-6 md:p-8">
+                <Reveal className="mt-6">
+                <Card onMouseMove={spotlight} className="spotlight-card rounded-2xl border bg-muted/20 p-5 shadow-sm sm:p-6 md:p-8">
                   <div className="text-center">
                     <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border bg-card text-primary shadow-xs">
                       <Store className="h-6 w-6" aria-hidden="true" />
@@ -1068,7 +1173,14 @@ export default function Home() {
                   </div>
 
                   <div className="mt-6 grid gap-3 sm:gap-4 md:grid-cols-3">
-                    <div className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md">
+                    <motion.div
+                      data-motion-blur=""
+                      className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md"
+                      initial={{ opacity: 0, y: 22, filter: "blur(6px)" }}
+                      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                      viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+                      transition={{ duration: 0.85, ease: EASE_EXPO, delay: 0 }}
+                    >
                       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border bg-muted/40">
                         <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
                       </div>
@@ -1091,9 +1203,16 @@ export default function Home() {
                           <ExternalLink className="h-3 w-3" aria-hidden="true" />
                         </a>
                       </div>
-                    </div>
+                    </motion.div>
 
-                    <div className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md">
+                    <motion.div
+                      data-motion-blur=""
+                      className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md"
+                      initial={{ opacity: 0, y: 22, filter: "blur(6px)" }}
+                      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                      viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+                      transition={{ duration: 0.85, ease: EASE_EXPO, delay: 0.09 }}
+                    >
                       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border bg-muted/40">
                         <Mail className="h-4 w-4 text-primary" aria-hidden="true" />
                       </div>
@@ -1111,9 +1230,16 @@ export default function Home() {
                           Use the button below to copy it.
                         </p>
                       </div>
-                    </div>
+                    </motion.div>
 
-                    <div className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md">
+                    <motion.div
+                      data-motion-blur=""
+                      className="flex gap-3 rounded-2xl border bg-card p-4 min-w-0 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md"
+                      initial={{ opacity: 0, y: 22, filter: "blur(6px)" }}
+                      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                      viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+                      transition={{ duration: 0.85, ease: EASE_EXPO, delay: 0.18 }}
+                    >
                       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border bg-muted/40">
                         <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
                       </div>
@@ -1125,7 +1251,7 @@ export default function Home() {
                           Everyday, 9:30 AM – 11:30 PM
                         </div>
                       </div>
-                    </div>
+                    </motion.div>
                   </div>
 
                   {/* Polite screen-reader confirmation for clipboard copy */}
@@ -1136,6 +1262,9 @@ export default function Home() {
                   <div className="mt-6 flex flex-wrap justify-center gap-3">
                     <a
                       href={`mailto:${EMAIL}`}
+                      data-magnetic=""
+                      onPointerMove={magneticMove}
+                      onPointerLeave={magneticLeave}
                       className="touch-target inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 max-sm:w-full"
                     >
                       <Mail className="h-4 w-4" aria-hidden="true" /> Email Sayid
@@ -1160,6 +1289,7 @@ export default function Home() {
                     </button>
                   </div>
                 </Card>
+                </Reveal>
               </section>
             </div>
           </div>
@@ -1171,7 +1301,13 @@ export default function Home() {
           style={{ background: "var(--footer-bg)" }}
         >
           <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6 sm:py-12">
-              <div>
+              <motion.div
+                data-motion-blur=""
+                initial={{ opacity: 0, y: 24, filter: "blur(6px)" }}
+                whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+                transition={{ duration: 0.9, ease: EASE_EXPO }}
+              >
                 <div className="flex items-center justify-center gap-3">
                 <div className="h-10 w-10 overflow-hidden rounded-full border border-white/20">
                   <img
@@ -1186,12 +1322,26 @@ export default function Home() {
                   Sarowar Jahan Sayid
                 </span>
                 </div>
-                <p className="mx-auto mt-4 max-w-sm text-center text-sm leading-6 text-white/75">
+                <motion.p
+                  data-motion-blur=""
+                  className="mx-auto mt-4 max-w-sm text-center text-sm leading-6 text-white/75"
+                  initial={{ opacity: 0, y: 16, filter: "blur(5px)" }}
+                  whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+                  transition={{ duration: 0.85, ease: EASE_EXPO, delay: 0.08 }}
+                >
                   Computer Science graduate turned entrepreneur, managing Shahin
                   Machinery and Hardware Store in Mymensingh — trusted supplier
                   for machinery, cycle parts and general hardware.
-                </p>
-                <div className="mt-6 flex justify-center gap-3">
+                </motion.p>
+                <motion.div
+                  data-motion-blur=""
+                  className="mt-6 flex justify-center gap-3"
+                  initial={{ opacity: 0, y: 14, filter: "blur(5px)" }}
+                  whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+                  transition={{ duration: 0.85, ease: EASE_EXPO, delay: 0.16 }}
+                >
                   <a
                     href="https://facebook.com/sayid2kx"
                     target="_blank"
@@ -1250,15 +1400,22 @@ export default function Home() {
                   >
                     <Mail className="h-4 w-4" aria-hidden="true" />
                   </a>
-                </div>
-              </div>
+                </motion.div>
+              </motion.div>
 
 
-            <div className="mt-10 flex flex-col items-center justify-center gap-3 border-t border-white/15 pt-6 text-center">
+            <motion.div
+              data-motion-blur=""
+              className="mt-10 flex flex-col items-center justify-center gap-3 border-t border-white/15 pt-6 text-center"
+              initial={{ opacity: 0, y: 14, filter: "blur(5px)" }}
+              whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+              transition={{ duration: 0.85, ease: EASE_EXPO, delay: 0.1 }}
+            >
               <span className="font-mono text-xs tracking-wide text-white/75">
                 © {year} Sarowar Jahan Sayid · Mymensingh, Bangladesh
               </span>
-            </div>
+            </motion.div>
           </div>
         </footer>
 
@@ -1267,9 +1424,10 @@ export default function Home() {
           {showTop && (
             <motion.button
               type="button"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 16, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.9 }}
+              transition={{ duration: 0.45, ease: EASE_EXPO }}
               onClick={scrollTop}
               className="touch-target fixed z-40 grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-colors hover:bg-primary/90"
               style={{

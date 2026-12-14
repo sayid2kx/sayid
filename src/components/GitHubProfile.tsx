@@ -13,7 +13,9 @@ import {
   RefreshCw,
   Activity,
 } from "lucide-react";
+import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
+import { EASE_EXPO, SplitWords } from "@/components/motion";
 
 const USERNAME = "sayid2kx";
 const API_URL = `https://api.github.com/users/${USERNAME}`;
@@ -152,11 +154,17 @@ export function GitHubProfile() {
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground">
+          <motion.span
+            className="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-muted-foreground"
+            initial={{ opacity: 0, x: -10 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, margin: "0px 0px -60px 0px" }}
+            transition={{ duration: 0.7, ease: EASE_EXPO }}
+          >
             04 · Open Source
-          </span>
+          </motion.span>
           <h2 className="mt-1 font-heading text-[clamp(1.6rem,3vw,2.2rem)] tracking-tight">
-            On GitHub
+            <SplitWords text="On GitHub" />
           </h2>
         </div>
 
@@ -215,7 +223,7 @@ export function GitHubProfile() {
             <div className="h-[190px] animate-pulse rounded-2xl border bg-muted/25 p-5" />
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="github-loaded space-y-4">
             <div className="grid gap-4 lg:grid-cols-[1.05fr_1.45fr]">
               {/* Profile card */}
               <div
