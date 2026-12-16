@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, MotionConfig } from "framer-motion";
+import Image from "next/image";
 import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { EASE_EXPO } from "@/components/motion";
 
@@ -94,9 +95,16 @@ export default function Home() {
             <a
               href="#top"
               aria-label="Sarowar Jahan Sayid — Back to top"
-              className="grid h-9 w-9 place-items-center rounded-[10px] bg-lime font-mono text-sm font-bold tracking-tight text-black transition-transform hover:-translate-y-px"
+              className="block h-9 w-9 overflow-hidden rounded-[10px] ring-2 ring-lime/70 transition-transform hover:-translate-y-px"
             >
-              SJ
+              <Image
+                src="/assets/sayid-new.webp"
+                alt=""
+                width={36}
+                height={36}
+                priority
+                className="h-full w-full object-cover"
+              />
             </a>
             <nav aria-label="Primary" className="flex items-center gap-6 sm:gap-8">
               {[
