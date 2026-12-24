@@ -1,10 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, MotionConfig } from "framer-motion";
+import {
+  motion,
+  MotionConfig,
+  useMotionValue,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import Image from "next/image";
 import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { EASE_EXPO } from "@/components/motion";
+import { Scene3D } from "@/components/Scene3D";
 
 const EMAIL = "sayid2kx@gmail.com";
 const MAPS_URL = "https://share.google/M3bdx9U0iHBYfvYTG";
@@ -53,9 +60,10 @@ const socials = [
 
 function fadeUp(delay = 0) {
   return {
-    initial: { opacity: 0, y: 24 },
-    whileInView: { opacity: 1, y: 0 },
+    initial: { opacity: 0, y: 24, rotateX: 7 },
+    whileInView: { opacity: 1, y: 0, rotateX: 0 },
     viewport: { once: true, margin: "-60px 0px" },
+    style: { transformPerspective: 900 },
     transition: { duration: 0.85, ease: EASE_EXPO, delay },
   };
 }
@@ -64,9 +72,32 @@ export default function Home() {
   const [year, setYear] = useState(2026);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
+  // Pointer tilt for the hero terminal card (fine pointers only in practice;
+  // touch pointers simply never move it, and it springs back to rest).
+  const tiltX = useMotionValue(0);
+  const tiltY = useMotionValue(0);
+  const cardRotateX = useSpring(useTransform(tiltY, [-0.5, 0.5], [8, -8]), {
+    stiffness: 180,
+    damping: 20,
+  });
+  const cardRotateY = useSpring(useTransform(tiltX, [-0.5, 0.5], [-10, 10]), {
+    stiffness: 180,
+    damping: 20,
+  });
+
   useEffect(() => {
     setYear(new Date().getFullYear());
   }, []);
+
+  const onCardMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    tiltX.set((e.clientX - rect.left) / rect.width - 0.5);
+    tiltY.set((e.clientY - rect.top) / rect.height - 0.5);
+  };
+  const onCardLeave = () => {
+    tiltX.set(0);
+    tiltY.set(0);
+  };
 
   const handleCopyEmail = async () => {
     try {
@@ -80,7 +111,8 @@ export default function Home() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div id="top" className="relative min-h-screen bg-background text-foreground">
+      {/* No solid bg here: the fixed WebGL canvas sits at -z-10 above the body's bg-background */}
+      <div id="top" className="relative min-h-screen text-foreground">
         {/* Skip to main content for keyboard users */}
         <a
           href="#main-content"
@@ -88,6 +120,9 @@ export default function Home() {
         >
           Skip to main content
         </a>
+
+        {/* Fixed 3D world behind the page (scroll-flight, lime-on-black metals) */}
+        <Scene3D />
 
         {/* HEADER */}
         <header className="fixed inset-x-0 top-0 z-50 border-b border-white/5 bg-background/85 backdrop-blur-md">
@@ -126,7 +161,7 @@ export default function Home() {
 
         <main id="main-content" tabIndex={-1} className="focus:outline-none">
           {/* HERO */}
-          <section className="mx-auto w-full max-w-[1180px] px-6 pt-36 pb-20 md:px-10 md:pt-44 md:pb-24">
+          <section data-chapter="0" className="mx-auto w-full max-w-[1180px] px-6 pt-36 pb-20 md:px-10 md:pt-44 md:pb-24">
             <div className="grid items-center gap-14 md:grid-cols-[1.05fr_0.95fr] md:gap-10">
               <div>
                 <motion.div
@@ -192,6 +227,9 @@ export default function Home() {
                 initial={{ opacity: 0, y: 26 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.95, ease: EASE_EXPO, delay: 0.25 }}
+                style={{ rotateX: cardRotateX, rotateY: cardRotateY, transformPerspective: 900 }}
+                onPointerMove={onCardMove}
+                onPointerLeave={onCardLeave}
                 className="relative mx-auto w-full max-w-[440px] md:justify-self-end"
               >
                 <div
@@ -260,6 +298,7 @@ export default function Home() {
           {/* JOURNEY */}
           <section
             id="journey"
+            data-chapter="3"
             tabIndex={-1}
             className="mx-auto w-full max-w-[1180px] scroll-mt-20 px-6 py-20 focus:outline-none md:px-10 md:py-28"
           >
@@ -311,6 +350,7 @@ export default function Home() {
           {/* STORE */}
           <section
             id="store"
+            data-chapter="6"
             tabIndex={-1}
             className="mx-auto w-full max-w-[1180px] scroll-mt-20 px-6 py-20 focus:outline-none md:px-10 md:py-28"
           >
@@ -367,6 +407,7 @@ export default function Home() {
           {/* CONTACT */}
           <section
             id="contact"
+            data-chapter="7"
             tabIndex={-1}
             className="mx-auto w-full max-w-[1180px] scroll-mt-20 px-6 pb-24 focus:outline-none md:px-10"
           >
